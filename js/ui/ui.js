@@ -187,7 +187,7 @@
       h += grpTabs('cgrp', cgrp);
       h += `<dl class="stats">${row('Saison ' + wi.season, `Woche ${wi.week} · ${K.seasonName(wi.week)}`)}${row('Nächste Woche in', F.dur(K.weekLeftMs(s) / 1000))}${row('Prestige', `${F.int(c.prestige)} <small>(+${F.int(c.prestige * LG.config.prestigeBonus * 100)} % Leistung)</small>`)}${row('Wetter', wxText())}${row('Rivale', `${esc(K.RIVAL.club)} <small>(${F.int(c.rivalW)} : ${F.int(c.rivalL)} für euch)</small>`)}</dl>`;
       if (tab === 'cal') {
-        h += `<p class="lead">Tippe auf einen Wettkampf, wähle bis zu ${LG.compConfig.maxOwn} ${LG.discGroups[cgrp].who} und starte. Gute Plätze bringen Kilometer, XP, Prestige und Preisgeld für den Shop.</p>`;
+        h += `<p class="lead">Tippe auf einen Wettkampf, wähle deine Starterin oder deinen Starter und starte. Gute Plätze bringen Kilometer, XP, Prestige und Preisgeld für den Shop.</p>`;
         const evs = ww => K.events(s, ww).filter(e => inGrp(e, cgrp) && !ranAll(s, e, cgrp));
         h += `<h3>Diese Woche</h3>` + evList(s, evs(w), true);
         for (let k = 1; k <= 4; k++) { const ww = w + k, i2 = K.weekInfo(ww); h += `<h3>Woche ${i2.week}${i2.season !== wi.season ? ' · Saison ' + i2.season : ''} <small>in ${F.dur(K.weekStartsInMs(s, ww) / 1000)}</small></h3>` + evList(s, evs(ww), false); }
@@ -241,7 +241,7 @@
         const ok = sel.length > 0 && sel.length + used.length <= ev.slots;
         h += `<div class="buy">${btn(`${D[dist].kind === 'run' ? 'Rennen' : 'Wettkampf'} starten<small>${sel.length} von ${ev.slots - used.length} nominiert</small>`, 'race', key, ok, 'red')}</div>`;
       } else h += `<p class="muted">Dieser Wettkampf ist noch zu weit weg. Starten kannst du alles aus der laufenden Saison und den nächsten ${LG.compConfig.aheadWeeks} Wochen.</p>`;
-      h += `<p class="muted">Die Chancen sind geschätzt. Die Leistung ergibt sich aus Attributen, Trainingsstufe, Wettkampferfahrung, Ausrüstung, Vorbereitung und Tagesform. Höchstens ${LG.compConfig.maxOwn} eigene Starter:innen pro Wettkampf und Rubrik.</p><p class="muted"><b>Timing:</b> ${{ lauf: 'Kurz vor dem Ziel wird das Rennen langsam. Tippe den Endspurt, wenn der Balken im grünen Feld ist. Zu früh im Roten und die Person geht ein.', sprint: 'Tippe den Start, wenn der Balken im grünen Feld ist. Rot heißt Fehlstart oder verschlafen.', sprung: 'Tippe den Absprung im grünen Feld. Rot heißt übertreten bzw. gerissen.', wurf: 'Tippe den Abwurf im grünen Feld. Rot heißt ungültig.' }[D[dist].g]} Mentality macht das grüne Feld etwas breiter.</p>`;
+      h += `<p class="muted">Die Chancen sind geschätzt. Die Leistung ergibt sich aus Attributen, Trainingsstufe, Wettkampferfahrung, Ausrüstung, Vorbereitung und Tagesform. Pro Wettkampf und Rubrik startet nur eine eigene Person.</p><p class="muted"><b>Timing:</b> ${{ lauf: 'Kurz vor dem Ziel wird das Rennen langsam. Tippe den Endspurt, wenn der Balken im grünen Feld ist. Zu früh im Roten und die Person geht ein.', sprint: 'Tippe den Start, wenn der Balken im grünen Feld ist. Rot heißt Fehlstart oder verschlafen.', sprung: 'Tippe den Absprung im grünen Feld. Rot heißt übertreten bzw. gerissen.', wurf: 'Tippe den Abwurf im grünen Feld. Rot heißt ungültig.' }[D[dist].g]} Mentality macht das grüne Feld etwas breiter.</p>`;
       return { title: ev.name, body: h };
     },
     goals(tab = 'goals') {
@@ -458,7 +458,8 @@
       const [eid, d, cid] = id.split('|'), key = eid + '|' + d, sel = nomSel[key] || (nomSel[key] = []), ev = K.findEvent(s, eid);
       if (sel.includes(cid)) sel.splice(sel.indexOf(cid), 1);
       else if (sel.length + K.nominatedElsewhere(s, ev, d).length < ev.slots) sel.push(cid);
-      else UI.toast(`Höchstens ${ev.slots} Startplätze.`);
+      else if (sel.length === 1 && K.nominatedElsewhere(s, ev, d).length + 1 === ev.slots) sel[0] = cid;   // bei einem Platz: tauschen statt meckern
+      else UI.toast(ev.slots === 1 ? 'Nur eine Person pro Wettkampf.' : `Höchstens ${ev.slots} Startplätze.`);
     } else if (act === 'race') {
       const [eid, d] = id.split('|'), ev = K.findEvent(s, eid), ids = [...new Set(nomSel[id] || [])];
       if (!K.canRun(s, ev, d, ids)) { UI.toast('Start nicht möglich.'); }

@@ -3,7 +3,7 @@
 LG.compConfig = {
   weekHours: 3,        // 1 Spielwoche = 3 echte Stunden -> eine Saison (52 Wochen) dauert 6,5 Tage
   firstYear: 2027,     // Kalenderjahr von Saison 1
-  maxOwn: 3,           // höchstens 3 eigene Läufer:innen pro Wettkampf
+  maxOwn: 1,           // Philipp: nur eine eigene Person pro Wettkampf (je Rubrik)
   timeK: 0.012,
   aheadWeeks: 4,       // so viele Wochen im Voraus kann man schon starten (dazu die ganze laufende Saison)
   // Regeneration nach einem Rennen in echten Minuten (×1,5 bei Meisterschaften, +25 % je höherer Ebene,

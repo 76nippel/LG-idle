@@ -207,12 +207,12 @@
     if (co) crowd = co.fans; else { buildStatic(sk); buildCrowd(sk); }
     const r = LG.map.mulberry(5);
     const runners = res.rows.map((row, i) => {
-      const mem = row.own ? LG.memberById[row.id] : SP.npcMember(LG.map.mulberry(row.name.length * 977 + row.name.charCodeAt(0) * 31 + row.name.charCodeAt(1)));
-      if (!row.own) mem.shirt = clubColor(row.club);
-      return { row, mem, fin: false, at: SP.atlas(mem), off: (i % LANES) * 0.8, off0: (i % LANES) * 0.8, d: 0, wob: r() * 6, frame: 0, fp: 0, R: row.own ? LG.rarityOf(LG.memberById[row.id]) : null };
+      const own = row.own && LG.memberById[row.id], mem = own ? K.gearLook(LG.game.st, own, sk) : SP.npcMember(LG.map.mulberry(row.name.length * 977 + row.name.charCodeAt(0) * 31 + row.name.charCodeAt(1)));
+      if (!own) mem.shirt = row.rival ? '#8b1d1d' : clubColor(row.club);
+      return { row, mem, fin: false, at: SP.atlas(mem), off: (i % LANES) * 0.8, off0: (i % LANES) * 0.8, d: 0, wob: r() * 6, frame: 0, fp: 0, R: own ? LG.rarityOf(own) : row.own ? LG.rarities.common : null };
     });
     const durReal = 16 + 6 * Math.log2(m / 800);
-    R = { res, ev, dist, sk, m, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, course: co, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18 };
+    R = { res, ev, dist, sk, m, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, course: co, close: res.rows.length > 1 && res.rows[1].time - res.rows[0].time < 1, finCam: false, finDone: false, finHold: 0, flash: 0, slow: 1, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18 };
     R.startP = FIN / loopLen(laneR(0)) * R.loop - m;   // Start so legen, dass das Ziel auf der Ziellinie liegt
     speed = 1; near = false; confetti = [];
     $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}${res.wx ? ' · ' + LG.weather.types[res.wx].name : ''}${res.night ? ' · Flutlicht' : ''}`;
@@ -236,7 +236,7 @@
   const courseZ = () => Math.max(2, Math.min(vw, vh) / 190);
   const fitZ = () => Math.min(vw / CW, (vh - 70) / CH);   // ganze Strecke sichtbar
   const setCz = z => { cz = Math.max(fitZ(), Math.min(courseZ() * 3, z)); setSpeedBtns(); };
-  const closeView = () => (R && R.course ? cz > courseZ() * 1.4 : near);
+  const closeView = () => (R && R.finCam) || (R && R.course ? cz > courseZ() * 1.4 : near);
   const baseZ = () => (rot ? Math.min(vw / AH, (vh - 120) / AW) : Math.min(vw / AW, (vh - 70) / AH));
   function l2s(x, y) {
     let u = (x - cam.x) * cam.z, v = (y - cam.y) * cam.z;
@@ -259,7 +259,7 @@
     if (vw !== cv().clientWidth || vh !== cv().clientHeight) resize();
     // Uhr
     if (R.t < 0) { R.t += dt; if (R.t >= 0) LG.audio.sfx('gun'); }
-    else if (!R.shown) R.t += dt * R.k * speed;
+    else if (!R.shown) R.t += dt * R.k * speed * R.slow;
     if (R.t < 0) { const n = Math.ceil(-R.t); $('acount').textContent = n; $('acount').hidden = false; }
     else if (R.t < R.k * 0.8) { $('acount').textContent = 'Los!'; $('acount').hidden = false; }
     else $('acount').hidden = true;
@@ -271,6 +271,7 @@
       rn.fp += (rn.d - dPrev) * 1.2;
       if (!rn.fin && rn.d >= R.m) {   // Zieleinlauf: Jubel, am lautesten für Sieger:in und eigene Leute
         rn.fin = true;
+        if (!R.firstIn && R.finCam) R.flash = 1;   // Zielfoto-Blitz
         if (!R.firstIn || rn.row.own) LG.audio.sfx(rn.row.own || !R.firstIn ? 'roar' : 'finish'); else LG.audio.sfx('finish');
         R.firstIn = true;
         if (rn.row.own && R.runners.every(q => !q.row.own || q.fin)) $('anext').hidden = false;   // alle eigenen im Ziel
@@ -283,10 +284,19 @@
       if (rn.d >= R.m) target = Math.min(5, rn.off0 * 0.6 + 1);
       rn.off += (target - rn.off) * Math.min(1, dt * 2.5);
     });
+    // Zielkamera: kurz vor dem Ziel steht die Kamera wie ein:e Zuschauer:in an der Ziellinie, bei knappem Ausgang in Zeitlupe
+    if (!R.finDone && !R.shown && R.t > 0) {
+      if (!R.finCam && order[0].d > R.m - (R.course ? 70 : 45)) R.finCam = true;
+      if (R.finCam && order[Math.min(2, order.length - 1)].d >= R.m && (R.finHold += dt) > 1.2) { R.finCam = false; R.finDone = true; }
+    }
+    R.slow = R.finCam ? (R.close ? 0.3 : 0.55) : 1;
     // Kamera
     const z0 = baseZ();
     let fx = cx, fy = cy, z = z0;
-    if (R.course) {   // Kamera folgt immer: eigene vorderste Läuferin bzw. Spitze
+    if (R.finCam) {
+      const p = posOf({ d: R.m - 4, off: 2 });
+      fx = p.x; fy = p.y; z = R.course ? courseZ() * 1.9 : z0 * 3.4;
+    } else if (R.course) {   // Kamera folgt immer: eigene vorderste Läuferin bzw. Spitze
       const focus = order.find(rn => rn.row.own && rn.d < R.m) || order.find(rn => rn.row.own) || order[0], p = posOf(focus);
       z = cz;
       const hw = vw / 2 / z, hh = (vh - 70) / 2 / z, cl = (v, h, W) => (h * 2 >= W ? W / 2 : Math.max(h, Math.min(W - h, v)));
@@ -338,13 +348,20 @@
     c.textAlign = 'center'; c.textBaseline = 'bottom';
     c.font = `${Math.max(13, Math.min(18, cam.z * 5))}px "Jersey 10", system-ui, sans-serif`;
     for (const rn of R.runners) {
-      if (!rn.row.own && !closeView()) continue;
-      const p = posOf(rn), s = l2s(p.x, p.y), label = rn.row.own ? rn.row.name : rn.row.name.split(' ').pop();
+      if (!rn.row.own && !rn.row.rival && !closeView()) continue;
+      const p = posOf(rn), s = l2s(p.x, p.y), label = rn.row.own ? rn.row.name : (rn.row.rival ? 'Rivale ' : '') + rn.row.name.split(' ').pop();
       const w = c.measureText(label).width + 8, y = s.y - cam.z * 6;
-      c.fillStyle = rn.row.own ? rn.R.color : 'rgba(31,29,26,.75)'; c.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 16);
+      c.fillStyle = rn.row.own ? rn.R.color : rn.row.rival ? '#8b1d1d' : 'rgba(31,29,26,.75)'; c.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 16);
       c.fillStyle = '#fff'; c.fillText(label, s.x, y - 1);
     }
     if (R.res.wx) LG.weather.draw(c, vw, vh, dt, R.res.wx);
+    if (R.finCam) {
+      c.font = `22px "Jersey 10", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const tx = R.close ? 'ZIELKAMERA · FOTOFINISH' : 'ZIELKAMERA', w = c.measureText(tx).width + 20, y = Math.round(vh * 0.24);
+      c.fillStyle = 'rgba(31,29,26,.85)'; c.fillRect(Math.round(vw / 2 - w / 2), y - 15, Math.round(w), 30);
+      c.fillStyle = R.close ? '#ffb02e' : '#fff'; c.fillText(tx, vw / 2, y + 1);
+    }
+    if (R.flash > 0) { c.fillStyle = `rgba(255,255,255,${0.7 * R.flash})`; c.fillRect(0, 0, vw, vh); R.flash = Math.max(0, R.flash - dt * 2.5); }
     for (let i = confetti.length - 1; i >= 0; i--) {
       const q = confetti[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 140 * dt;
       if (q.y > vh + 20) { confetti.splice(i, 1); continue; }
@@ -375,7 +392,7 @@
     $('arank').innerHTML = show.map(rn => {
       const i = order.indexOf(rn), gap = lead.d - rn.d, fin = rn.d >= R.m;
       const g = fin ? K.fmt(rn.row.time) : i === 0 ? `${Math.round(Math.min(rn.d, R.m))} m` : `+${(gap / Math.max(1, rn.d / Math.max(t, 1))).toFixed(1).replace('.', ',')} s`;
-      return `<li class="${rn.row.own ? 'own' : ''}"${rn.row.own ? ` style="--rc:${rn.R.color}"` : ''}><b>${i + 1}</b><span>${esc(rn.row.name)}</span><em>${g}</em></li>`;
+      return `<li class="${rn.row.own ? 'own' : rn.row.rival ? 'riv' : ''}"${rn.row.own ? ` style="--rc:${rn.R.color}"` : ''}><b>${i + 1}</b><span>${esc(rn.row.name)}</span><em>${g}</em></li>`;
     }).join('');
   }
 
@@ -403,11 +420,12 @@
     for (const p of res.pbs) h += `<div class="bn pb"><b>NEUE BESTZEIT!</b> ${esc(p.name)} · ${D[res.dist].name} <strong>${K.fmt(p.time)}</strong>${p.old ? `<small>Alte PB ${K.fmt(p.old)} · Verbesserung −${(p.old - p.time).toFixed(2).replace('.', ',')} s</small>` : '<small>Erste Zeit über diese Distanz</small>'}</div>`;
     for (const q of res.quals) h += `<div class="bn q"><b>NORM GEKNACKT</b> ${esc(q.name)} darf jetzt bei <strong>${LV[q.lvl].name}</strong> über ${D[q.dist].name} starten.</div>`;
     for (const r of res.records) h += `<div class="bn rec"><b>${esc(r.kind.toUpperCase())}</b> ${esc(r.who)} ${K.fmt(r.t)}${r.old ? ` <small>vorher ${K.fmt(r.old)}</small>` : ''}</div>`;
+    if (res.rival) h += res.rival.win ? `<div class="bn q"><b>RIVALE GESCHLAGEN</b> ${esc(res.rival.name)} (${esc(K.RIVAL.club)}) wurde nur ${res.rival.place}. Bonus: +50 % Preisgeld und Extra-Prestige.</div>` : `<div class="bn rec"><b>RIVALE VORN</b> ${esc(res.rival.name)} (${esc(K.RIVAL.club)}) war mit Platz ${res.rival.place} vor euch. Nächstes Mal!</div>`;
     for (const tr of res.trophies) h += `<div class="bn tro"><b>POKAL</b> ${esc(tr.who)}: Platz ${tr.place} · ${esc(tr.name)}</div>`;
     if (res.cash) h += `<div class="bn item" style="--rc:#e2b23c"><b>PREISGELD +${LG.fmt.int(res.cash)} €</b> Jetzt ${LG.fmt.int(LG.game.st.comp.cash)} € für Mystery-Boxen im Shop</div>`;
     h += `<p class="rew">Belohnung: <b>+${LG.fmt.m(res.meters)}</b> · <b>+${LG.fmt.int(res.xp)} XP</b> · <b>+${res.prestige} Prestige</b></p>`;
     h += `<div class="tbl"><table><thead><tr><th>Pl.</th><th>Name</th><th>Verein</th><th>Zeit</th><th>PB</th><th>Rückst.</th></tr></thead><tbody>`;
-    for (const x of res.rows) h += `<tr class="${x.own ? 'own' : ''}"><td>${x.place}</td><td>${esc(x.name)}</td><td>${esc(x.club)}</td><td>${K.fmt(x.time)}${x.isPb ? ' <i>PB</i>' : ''}</td><td>${K.fmt(x.pb)}</td><td>${x.gap ? '+' + x.gap.toFixed(2).replace('.', ',') : '–'}</td></tr>`;
+    for (const x of res.rows) h += `<tr class="${x.own ? 'own' : x.rival ? 'riv' : ''}"><td>${x.place}</td><td>${esc(x.name)}</td><td>${esc(x.club)}</td><td>${K.fmt(x.time)}${x.isPb ? ' <i>PB</i>' : ''}</td><td>${K.fmt(x.pb)}</td><td>${x.gap ? '+' + x.gap.toFixed(2).replace('.', ',') : '–'}</td></tr>`;
     h += `</tbody></table></div><div class="buy"><button class="btn alt" data-ar="replay">Nochmal ansehen</button><button class="btn" data-ar="back">Zurück</button></div>`;
     $('ares').innerHTML = `<h2>Ergebnis ${esc(D[res.dist].name)}</h2>` + h;
     $('ares').hidden = false; $('ares').scrollTop = 0;

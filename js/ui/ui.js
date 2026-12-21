@@ -50,10 +50,28 @@
     if (boardErr) return h + `<p class="muted">${esc(boardErr)}</p>`;
     if (!board) return h + `<p class="muted">Lädt …</p>`;
     const [, val, fmt] = SORTS[boardSort], list = board.slice().sort((a, b) => val(b) - val(a));
-    h += `<ul class="list board">${list.map((p, i) => `<li class="${p.id === s.board.id ? 'me' : ''}"><span class="medal m${Math.min(4, i + 1)}">${i + 1}</span><div><b>${esc(p.name)}${p.code ? ' <small class="muted">(Code)</small>' : ''}</b><span>Lv ${p.level} · ${p.team} im Team · ${p.wins} Siege · ${p.badges} Abzeichen</span></div><em>${fmt(val(p))}</em></li>`).join('') || '<li><div><span>Noch niemand eingetragen.</span></div></li>'}</ul>`;
+    h += `<ul class="list board">${list.map((p, i) => `<li class="${p.id === s.board.id ? 'me' : ''}"><span class="medal m${Math.min(4, i + 1)}">${i + 1}</span><div><b>${esc(p.name)}${p.code ? ' <small class="muted">(Code)</small>' : ''}</b><span>Lv ${p.level} · ${p.team} im Team · ${p.wins} Siege · ${p.badges} Abzeichen</span></div><em>${fmt(val(p))}${p.id !== s.board.id && p.pbs && Object.keys(p.pbs).length ? `<br>${btn('Duell', 'duel', p.id, true, 'alt sm')}` : ''}</em></li>`).join('') || '<li><div><span>Noch niemand eingetragen.</span></div></li>'}</ul>`;
     const ds = Object.keys(D).filter(d => board.some(p => p.pbs && p.pbs[d]));
     if (ds.length) h += `<h3>Beste Zeiten</h3><table class="pbt"><thead><tr><th>Disziplin</th><th>Bestzeit</th><th>von</th></tr></thead><tbody>${ds.map(d => { const b = board.filter(p => p.pbs && p.pbs[d]).sort((a, c) => a.pbs[d] - c.pbs[d])[0]; return `<tr><td>${D[d].name}</td><td>${K.fmt(b.pbs[d])}</td><td>${esc(b.name)}</td></tr>`; }).join('')}</tbody></table>`;
     return h + `<p class="muted">Dein Eintrag wird alle 10 Minuten automatisch aktualisiert, solange das Spiel offen ist.</p>`;
+  }
+  // Kleine Grafik: Rennzeiten (Punkte) und Bestzeit-Linie
+  function pbChart(name, ts) {
+    const W = 260, H = 90, lo = Math.min(...ts), hi = Math.max(...ts), sp = Math.max(1, hi - lo), x = i => 8 + (W - 16) * i / (ts.length - 1), y = t => 10 + (H - 24) * (hi - t) / sp;
+    let best = Infinity; const line = ts.map((t, i) => { best = Math.min(best, t); return `${x(i).toFixed(1)},${y(best).toFixed(1)}`; }).join(' ');
+    return `<figure class="pbc"><figcaption>${esc(name)} <b>${K.fmt(lo)}</b></figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}: ${ts.length} Rennen, Bestzeit ${K.fmt(lo)}"><polyline points="${line}" fill="none" stroke="#4f8a3a" stroke-width="3"/>${ts.map((t, i) => `<rect x="${(x(i) - 3).toFixed(1)}" y="${(y(t) - 3).toFixed(1)}" width="6" height="6" fill="#1f1d1a"/>`).join('')}<text x="8" y="${H - 2}" font-size="11" fill="#7a7266">1. Rennen</text><text x="${W - 8}" y="${H - 2}" font-size="11" fill="#7a7266" text-anchor="end">${ts.length}.</text></svg></figure>`;
+  }
+  // „Erstelle dich selbst“
+  const selfDraft = { skin: LG.self.LOOK.skin[1], hair: LG.self.LOOK.hair[0], shirt: LG.self.LOOK.shirt[0], dist: '5000', time: '', name: '' };
+  function selfModal() {
+    if ($('sname')) { selfDraft.name = $('sname').value; selfDraft.dist = $('sdist').value; selfDraft.time = $('stime').value; }
+    const L = LG.self.LOOK, sw = (k) => `<div class="swatches">${L[k].map(v => `<button class="sw${selfDraft[k] === v ? ' on' : ''}" style="background:${v}" data-act="selfpick" data-id="${k}|${v}" aria-label="${v}"></button>`).join('')}</div>`;
+    UI.modal(`<h2>Erstelle dich selbst</h2><p>Das geht nur einmal. Danach bist du fest im Team.</p>
+      <label class="fl">Dein Name<input id="sname" maxlength="20" autocomplete="off" value="${esc(selfDraft.name)}" placeholder="Name"></label>
+      <label class="fl">Deine Bestzeit (freiwillig)<span class="row2"><select id="sdist">${Object.keys(LG.self.SELF_D).map(d => `<option value="${d}"${selfDraft.dist === d ? ' selected' : ''}>${D[d].name}</option>`).join('')}</select><input id="stime" inputmode="decimal" autocomplete="off" value="${esc(selfDraft.time)}" placeholder="z. B. 17:45"></span></label>
+      <p class="muted">Die DLV- und BLV-Ergebnisse kann das Spiel nicht selbst abrufen. Trag deine Bestzeit aus der Bestenliste ein, dann werden deine Werte daraus berechnet. Ohne Zeit wird gewürfelt. Höchstens Epic.</p>
+      <b>Haut</b>${sw('skin')}<b>Haare</b>${sw('hair')}<b>Trikot</b>${sw('shirt')}
+      <div class="buy">${btn('Erstellen (einmalig)', 'selfdo', '', true, 'red')}${btn('Abbrechen', 'mclose', '', true, 'alt')}</div>`);
   }
   // Wettkampf-Teil im Läuferprofil
   function compSection(s, c) {
@@ -61,6 +79,8 @@
     const dists = Object.keys(D).filter(d => prof.includes(d) || rec.pb[d]);
     let h = `<h3>Wettkampf</h3><dl class="stats">${row('Distanzen', prof.map(d => D[d].name).join(', ') + (K.profileDerived(c) ? '<br><small class="muted">vorläufig, aus den Attributen abgeleitet</small>' : ''))}${row('Taktik', K.tactic(c))}${row('Starts · Siege · Podien', `${rec.starts} · ${rec.wins} · ${rec.pods}`)}${row('Fitness', K.restMs(s, c.id) > 0 ? `<span class="no">regeneriert noch ${F.dur(K.restMs(s, c.id) / 1000)}</span>` : '<span class="ok">bereit</span>')}</dl>`;
     h += `<table class="pbt"><thead><tr><th>Disziplin</th><th>PB</th><th>SB ${season}</th></tr></thead><tbody>${dists.map(d => `<tr><td>${D[d].name}</td><td>${K.fmt(rec.pb[d])}</td><td>${K.fmt(rec.sb[season + '|' + d])}</td></tr>`).join('')}</tbody></table>`;
+    const charts = dists.filter(d => (rec.hist[d] || []).length >= 2).map(d => pbChart(D[d].name, rec.hist[d]));
+    if (charts.length) h += `<h3>Verlauf deiner Zeiten</h3><div class="pbcharts">${charts.join('')}</div><p class="muted">Jeder Punkt ist ein Rennen, die Linie zeigt die Bestzeit. Weiter oben = schneller.</p>`;
     const q = Object.entries(rec.quals).flatMap(([d, l]) => l.map(k => LV[k].short + ' ' + D[d].name));
     h += `<dl class="stats">${row('Qualifiziert für', q.length ? q.join(', ') : '–')}</dl>`;
     h += `<h3>Distanztraining</h3><p class="muted">Wähle, welche Distanzen trainiert werden. Der Trainingsstand (1–100) steigt mit der Zeit, auch offline, und wird auf die gewählten Distanzen aufgeteilt. Nicht trainierte Distanzen sinken langsam. Er wirkt direkt auf die Rennzeiten.</p><ul class="list forms">${prof.map(d => { const f = K.form(s, c.id, d), on = rec.focus.includes(d); return `<li data-act="focusd" data-id="${esc(c.id + '|' + d)}" class="${on ? 'on' : ''}"><i class="chk">${on ? '✓' : ''}</i><div><b>${D[d].name}</b><i class="prog"><i style="width:${f}%"></i></i></div><em>${f}</em></li>`; }).join('')}</ul>`;
@@ -137,7 +157,8 @@
     },
     team() {
       const s = st(), list = [...LG.members].sort((a, b) => LG.rarityOf(b).order - LG.rarityOf(a).order);
-      let h = `<p class="lead">${E.team(s).length} von ${LG.members.length} im Team. Tippe auf eine Karte für Details.</p><div class="cards">${list.map(c => card(c, s, false)).join('')}</div>`;
+      let h = s.me ? '' : `<div class="selfcard"><b>Erstelle dich selbst</b><span>Einmalig: Hol dich selbst ins Team. Deine Werte kommen aus deiner Bestzeit, ohne Bestzeit werden sie zufällig erwürfelt (höchstens Epic).</span>${btn('Jetzt erstellen', 'selfnew', '', true, 'red')}</div>`;
+      h += `<p class="lead">${E.team(s).length} von ${LG.members.length} im Team. Tippe auf eine Karte für Details.</p><div class="cards">${list.map(c => card(c, s, false)).join('')}</div>`;
       h += `<p class="muted">Mythic: noch keine Charaktere (ab Team-Level ${LG.rarities.mythic.level}, ${F.m(LG.rarities.mythic.unlock)}).</p><h3>Gebäude</h3><ul class="list team">`;
       for (const b of LG.buildings) {
         const lvl = s.buildings[b.id] || 0, m = LG.memberOf(b);
@@ -149,7 +170,7 @@
     comp(tab = 'cal') {
       const s = st(), w = K.nowWeek(s), wi = K.weekInfo(w), c = s.comp;
       let h = `<div class="tabs">${[['cal', 'Kalender'], ['rec', 'Rekorde'], ['tro', 'Pokale']].map(([k, n]) => `<button class="btn ${k === tab ? '' : 'alt'}" data-act="ctab" data-id="${k}">${n}</button>`).join('')}</div>`;
-      h += `<dl class="stats">${row('Saison ' + wi.season, `Woche ${wi.week} · ${K.seasonName(wi.week)}`)}${row('Nächste Woche in', F.dur(K.weekLeftMs(s) / 1000))}${row('Prestige', `${F.int(c.prestige)} <small>(+${F.int(c.prestige * LG.config.prestigeBonus * 100)} % Leistung)</small>`)}${row('Wetter', wxText())}</dl>`;
+      h += `<dl class="stats">${row('Saison ' + wi.season, `Woche ${wi.week} · ${K.seasonName(wi.week)}`)}${row('Nächste Woche in', F.dur(K.weekLeftMs(s) / 1000))}${row('Prestige', `${F.int(c.prestige)} <small>(+${F.int(c.prestige * LG.config.prestigeBonus * 100)} % Leistung)</small>`)}${row('Wetter', wxText())}${row('Rivale', `${esc(K.RIVAL.club)} <small>(${F.int(c.rivalW)} : ${F.int(c.rivalL)} für euch)</small>`)}</dl>`;
       if (tab === 'cal') {
         h += `<p class="lead">Tippe auf einen Wettkampf, wähle bis zu ${LG.compConfig.maxOwn} Läufer:innen und starte das Rennen. Gute Plätze bringen Kilometer, XP, Prestige und Preisgeld für den Shop.</p>`;
         h += `<h3>Diese Woche</h3>` + evList(s, K.events(s, w), true);
@@ -162,7 +183,7 @@
         h += `</ul><p class="muted">1 Spielwoche = ${LG.compConfig.weekHours} echte Stunden. Alle Wettkämpfe der Saison und der nächsten ${LG.compConfig.aheadWeeks} Wochen kannst du jederzeit laufen, jede Disziplin einmal. Nach jedem Rennen braucht die Person Regeneration.</p>`;
       } else if (tab === 'rec') {
         const R = c.records, wk = wi.season;
-        h += `<h3>Vereinsrekorde LG Region Regensburg</h3>` + recList(Object.keys(D).filter(d => R.team[d]).map(d => [D[d].name, R.team[d]]));
+        h += `<h3>Vereinsrekorde ${esc(K.club(s))}</h3>` + recList(Object.keys(D).filter(d => R.team[d]).map(d => [D[d].name, R.team[d]]));
         h += `<h3>Saisonrekorde ${wk}</h3>` + recList(Object.keys(D).filter(d => R.season[wk + '|' + d]).map(d => [D[d].name, R.season[wk + '|' + d]]));
         h += `<h3>Meisterschaftsrekorde</h3>` + recList(Object.entries(R.champ).map(([k, v]) => [k.split('|')[0] + ' · ' + D[k.split('|')[1]].name, v]));
         h += `<h3>Streckenrekorde</h3>` + recList(Object.entries(R.course).map(([k, v]) => { const [n, d, hall] = k.split('|'); return [n + ' · ' + D[d].name + (hall ? ' (Halle)' : ''), v]; }));
@@ -256,7 +277,7 @@
       const h = `<dl class="stats">${row('Gesamt gelaufen', F.m(s.lifetime))}${row('Angefeuert', F.int(s.cheers) + '×')}${row('Dabei seit', new Date(s.started).toLocaleDateString('de-DE'))}</dl>
         <div class="buy col">${btn('Musik: ' + (LG.audio.opt().music ? 'an' : 'aus'), 'snd', 'music', true, 'alt')}${btn('Geräusche: ' + (LG.audio.opt().sfx ? 'an' : 'aus'), 'snd', 'sfx', true, 'alt')}${btn('Jetzt speichern', 'save', '', true, 'alt')}${btn('Spielstand als Code kopieren', 'export', '', true, 'alt')}${btn('Spielstand per Code laden', 'import', '', true, 'alt')}${btn('Code einlösen', 'redeem', '', true, 'alt')}${btn('Spielfortschritt zurücksetzen', 'reset', '', true, 'red')}</div>
         <p class="muted">Der Spielstand wird automatisch in diesem Browser gespeichert. Mit dem Code nimmst du ihn auf ein anderes Gerät mit.</p>`;
-      return { title: 'Menü', body: `<div class="buy col">${btn('So funktioniert’s', 'help', '', true)}</div>` + h };
+      return { title: 'Menü', body: `<div class="buy col">${btn('So funktioniert’s', 'help', '', true)}${btn('Vereinsname: ' + esc(K.club(s)), 'club', '', true, 'alt')}${btn('Benachrichtigungen: ' + (LG.notify.on() ? 'an' : 'aus'), 'notify', '', true, 'alt')}</div>` + h };
     }
   };
 
@@ -352,13 +373,30 @@
     else if (act === 'daily') { g().claimDaily(); UI.modalClose(); return; }
     else if (act === 'ctab') { UI.open('comp', id); return; }
     else if (act === 'help') { UI.open('help'); return; }
+    else if (act === 'club') { UI.modal(`<h2>Vereinsname</h2><p>So heißt dein Verein im Spiel, in Ergebnislisten und Rekorden.</p><input id="clubn" maxlength="30" autocomplete="off" value="${esc(K.club(s))}"><div class="buy">${btn('Speichern', 'doclub', '', true)}${btn('Abbrechen', 'mclose', '', true, 'alt')}</div>`); $('clubn').focus(); return; }
+    else if (act === 'doclub') { const n = $('clubn').value.replace(/[<>]/g, '').trim().slice(0, 30); if (!n) { UI.toast('Bitte einen Namen eingeben.'); return; } s.clubName = n; LG.store.save(s); UI.modalClose(); UI.hud(true); }
+    else if (act === 'notify') { LG.notify.toggle().then(v => { UI.toast('Benachrichtigungen: ' + v + (v === 'an' ? '. Kommen, solange das Spiel im Hintergrund offen ist.' : ''), v === 'an' ? 'good' : ''); UI.refresh(true); }); return; }
+    else if (act === 'selfnew') { selfModal(); return; }
+    else if (act === 'selfpick') { const [k, v] = id.split('|'); selfDraft[k] = v; selfModal(); return; }
+    else if (act === 'selfdo') {
+      selfDraft.name = $('sname').value; selfDraft.dist = $('sdist').value; selfDraft.time = $('stime').value;
+      if (selfDraft.time && !LG.self.parseTime(selfDraft.time)) { UI.toast('Zeit bitte als mm:ss, z. B. 17:45.'); return; }
+      const c = LG.self.create(s, selfDraft); if (!c) { UI.toast('Bitte einen Namen eingeben.'); return; }
+      LG.store.save(s); LG.actors.sync(s); UI.modalClose(); UI.refresh(true); UI.reveal(c); return;
+    }
+    else if (act === 'duel') {
+      const o = board && board.find(p => p.id === id); if (!o) return;
+      const d = LG.duel(LG.board.entry(s), o);
+      UI.modal(`<h2>Duell gegen ${esc(o.name)}</h2>${d.rows.length ? `<p class="big">${d.w} : ${d.l}</p><p>${d.w > d.l ? 'Gewonnen! Dein Team war schneller.' : d.w < d.l ? 'Verloren. Trainier weiter und fordere sie nochmal heraus.' : 'Unentschieden!'}</p><table class="pbt"><thead><tr><th>Disziplin</th><th>Du</th><th>${esc(o.name)}</th></tr></thead><tbody>${d.rows.map(x => `<tr><td>${D[x.d].name}</td><td${x.win ? ' class="ok"' : ''}>${K.fmt(x.a)}</td><td${x.win ? '' : ' class="ok"'}>${K.fmt(x.b)}</td></tr>`).join('')}</tbody></table><p class="muted">Gelaufen werden die Disziplinen, in denen beide Teams schon eine Bestzeit haben, mit etwas Tagesform. Heute bleibt das Ergebnis gleich.</p>` : '<p>Ihr habt noch keine gemeinsame Disziplin mit Bestzeit. Lauft erst Wettkämpfe.</p>'}<div class="buy">${btn('Schließen', 'mclose', '', true)}</div>`);
+      return;
+    }
     else if (act === 'hclose') { UI.close(); return; }
-    else if (act === 'ibuy') { const it = K.buyItem(s, id); if (it) { LG.store.save(s); LG.audio.sfx('cheer'); UI.toast(`${it.name} gekauft!`, 'good'); } }
+    else if (act === 'ibuy') { const it = K.buyItem(s, id); if (it) { LG.store.save(s); LG.actors.sync(s); LG.audio.sfx('cheer'); UI.toast(`${it.name} gekauft!`, 'good'); } }
     else if (act === 'box') {
       const o = K.openBox(s, id); if (!o) return;
       const R = LG.rarities[o.item.rarity];
       LG.audio.sfx(o.item.rarity === 'common' ? 'cheer' : 'fanfare');
-      LG.store.save(s); UI.open('shop');
+      LG.store.save(s); LG.actors.sync(s); UI.open('shop');
       UI.modal(`<div class="reveal r-${o.item.rarity}" style="--rc:${R.color};--rg:${R.glow}"><div class="rays"></div><p class="rl">${R.name}!</p><h2>${esc(o.item.name)}</h2><p>${esc(o.item.desc)} für das ganze Team.</p>${o.dup ? `<p>Hast du schon, dafür gibt es ${F.int(o.refund)} € zurück.</p>` : ''}<div class="buy">${btn('Weiter', 'mclose', '', true)}</div></div>`);
       $('mbox').classList.add('rv'); return;
     }
@@ -414,7 +452,7 @@
     if (!force && now - hudT < 200) return;
     hudT = now;
     const s = st(), L = E.level(s), a = E.xpForLevel(L), b = E.xpForLevel(L + 1);
-    $('km').textContent = F.m(s.meters);
+    $('km').textContent = F.m(s.meters); $('club').textContent = K.club(s);
     $('rate').textContent = '+' + F.rate(E.rate(s));
     $('lvl').textContent = L;
     $('xp').style.width = Math.min(100, (s.xp - a) / (b - a) * 100).toFixed(1) + '%';

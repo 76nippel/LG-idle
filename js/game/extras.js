@@ -79,6 +79,8 @@
     TASKS,
     ensure(st) {
       X.migrate(st);
+      st.clubName = typeof st.clubName === 'string' ? st.clubName.replace(/[<>]/g, '').trim().slice(0, 30) : '';
+      LG.self.apply(st);
       const c = st.cnt && typeof st.cnt === 'object' ? st.cnt : {};
       st.cnt = { races: num(c.races), pods: num(c.pods), builds: num(c.builds), trains: num(c.trains), tasks: num(c.tasks), wins: num(c.wins) };
       if (st.comp) {   // Rennen von vor den Zählern mitnehmen
@@ -225,5 +227,88 @@
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return (await r.json()).players || [];
     }
+  };
+
+  // ---------- „Erstelle dich selbst“: einmaliger eigener Avatar ----------
+  // Bewertung aus der eigenen Bestzeit (Umrechnung auf 5000 m nach Riegel), sonst zufällig. Höchstens Epic.
+  const LOOK = {
+    skin: ['#f0c9a0', '#e3b48a', '#c58b60', '#9a6644', '#6e4228'],
+    hair: ['#2b211a', '#6b4528', '#cfae66', '#a5552c', '#8c8c8c', '#1b1b1f'],
+    shirt: ['#c43c2e', '#2f6fb3', '#2f8f5b', '#e8b730', '#7d4bb0', '#e0703a', '#20242c', '#f2f0ea']
+  };
+  const SELF_D = { '1500': 1500, '5000': 5000, '10k': 10000 };
+  LG.self = {
+    LOOK, SELF_D,
+    parseTime(t) {   // "17:30" oder "1:02:30" oder "4:15,3"
+      const p = String(t || '').trim().replace(',', '.').split(':').map(Number);
+      if (!p.length || p.some(v => !isFinite(v) || v < 0)) return null;
+      const sec = p.reduce((a, v) => a * 60 + v, 0);
+      return sec > 60 && sec < 36000 ? sec : null;
+    },
+    rate(dist, sec) {   // Durchschnittswert der Attribute (gedeckelt auf Epic-Niveau)
+      if (!sec || !SELF_D[dist]) return null;
+      const t5 = sec * Math.pow(5000 / SELF_D[dist], 1.06), pts = [[900, 7.5], [960, 6.8], [1050, 5.8], [1140, 5], [1260, 4.2], [1500, 3.2]];
+      if (t5 <= pts[0][0]) return 7.5;
+      for (let i = 1; i < pts.length; i++) if (t5 <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (t5 - x0) / (x1 - x0); }
+      return 3;
+    },
+    create(st, o) {
+      if (st.me) return null;
+      const name = String(o.name || '').replace(/[<>]/g, '').trim().slice(0, 20);
+      if (!name) return null;
+      const r = Math.random, avg = LG.self.rate(o.dist, LG.self.parseTime(o.time)) ?? 4 + r() * 3.2;
+      const st6 = {}; for (const k of Object.keys(LG.statNames)) st6[k] = Math.max(1, Math.min(8, Math.round((avg + (r() - 0.5) * 1.2) * 2) / 2));
+      const rarity = avg >= 6.6 ? 'epic' : avg >= 5.3 ? 'rare' : 'common', pick = (l, v) => (l.includes(v) ? v : l[0]);
+      st.me = { name, rarity, stats: st6, skin: pick(LOOK.skin, o.skin), hair: pick(LOOK.hair, o.hair), shirt: pick(LOOK.shirt, o.shirt), rated: avg === LG.self.rate(o.dist, LG.self.parseTime(o.time)) ? o.dist : null, made: Date.now() };
+      LG.self.apply(st); st.chars.me = Math.max(1, st.chars.me || 0);
+      return LG.memberById.me;
+    },
+    apply(st) {   // Avatar als Charakter „me“ einsetzen bzw. entfernen
+      const i = LG.members.findIndex(m => m.id === 'me');
+      if (i >= 0) LG.members.splice(i, 1);
+      delete LG.memberById.me;
+      const m = st.me;
+      if (!m || typeof m !== 'object' || !LG.rarities[m.rarity] || LG.rarities[m.rarity].order > 2 || !m.stats) { st.me = null; delete st.chars.me; return; }
+      const stats = {}; for (const k of Object.keys(LG.statNames)) stats[k] = Math.max(1, Math.min(8, Number(m.stats[k]) || 1));
+      const c = { id: 'me', name: String(m.name).replace(/[<>]/g, '').slice(0, 20) || 'Ich', rarity: m.rarity, stats, self: true, specialty: 'noch offen', distance: '', motto: '', skills: [],
+        shirt: LOOK.shirt.includes(m.shirt) ? m.shirt : LOOK.shirt[0], shorts: '#23252b', hair: LOOK.hair.includes(m.hair) ? m.hair : LOOK.hair[0], skin: LOOK.skin.includes(m.skin) ? m.skin : LOOK.skin[1], distances: LG.allDistances };
+      LG.members.unshift(c); LG.memberById.me = c;
+      if (!st.chars.me) st.chars.me = 1;
+    }
+  };
+
+  // ---------- Duell mit Freunden: Team-Bestzeiten je Disziplin, mit etwas Tagesform ----------
+  LG.duel = function (mine, other) {
+    const r = rng(mine.id + '|' + other.id + '|' + dayKey()), g = () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    const rows = [];
+    for (const d of Object.keys(LG.disciplines)) {
+      const a = mine.pbs && mine.pbs[d], b = other.pbs && other.pbs[d];
+      if (!a || !b) continue;
+      const ta = a * (1 + 0.008 * g()), tb = b * (1 + 0.008 * g());
+      rows.push({ d, a: ta, b: tb, win: ta < tb });
+    }
+    return { rows, w: rows.filter(x => x.win).length, l: rows.filter(x => !x.win).length };
+  };
+
+  // ---------- Benachrichtigungen (wenn das Spiel im Hintergrund offen ist) ----------
+  LG.notify = {
+    on: () => { try { return localStorage.getItem('lgrr-notify') === '1' && 'Notification' in window && Notification.permission === 'granted'; } catch (e) { return false; } },
+    async toggle() {
+      if (!('Notification' in window)) return 'nicht unterstützt';
+      if (LG.notify.on()) { localStorage.setItem('lgrr-notify', '0'); return 'aus'; }
+      const p = await Notification.requestPermission();
+      if (p === 'granted') { localStorage.setItem('lgrr-notify', '1'); return 'an'; }
+      return 'nicht erlaubt';
+    },
+    last: { rest: null, day: null },
+    tick(st) {
+      const t = LG.notify, resting = LG.comp ? LG.members.filter(c => st.chars[c.id] > 0 && LG.comp.restMs(st, c.id) > 0).length : 0, day = dayKey();
+      if (t.on() && document.hidden) {
+        if (t.last.rest > 0 && resting === 0) t.send('Alle erholt!', 'Deine Läufer:innen sind wieder bereit für Wettkämpfe.');
+        if (t.last.day && t.last.day !== day) t.send('Neue Tagesaufgaben', 'Drei neue Aufgaben warten auf dich.');
+      }
+      t.last.rest = resting; t.last.day = day;
+    },
+    send(title, body) { try { new Notification(title, { body, icon: 'icons/apple-touch-icon.png', tag: title }); } catch (e) { /* z. B. iOS ohne Push */ } }
   };
 })();

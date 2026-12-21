@@ -287,3 +287,19 @@ button { font: inherit; color: inherit; }
 .help h3 i { font-style: normal; background: var(--green); color: #fff; width: 26px; height: 26px; display: grid; place-items: center; flex: none; }
 .help p { margin: 4px 0 10px; }
 body:has(#panel:not([hidden])) #toasts { top: auto; bottom: calc(env(safe-area-inset-bottom) + 84px); }
+#arank li.riv { color: #ff8a7a; }
+.tbl tr.riv td { color: #8b1d1d; font-weight: 600; }
+.selfcard { display: grid; gap: 6px; padding: 12px; margin: 0 0 14px; background: #fff4d6; box-shadow: var(--frame); }
+.selfcard b { font: 22px var(--pix); }
+.selfcard .btn { justify-self: start; }
+.fl { display: grid; gap: 4px; margin: 8px 0; font: 17px var(--pix); }
+.fl input, .fl select, #mbox input { font: 16px system-ui, sans-serif; padding: 8px; border: 0; box-shadow: var(--frame); background: #fff; width: 100%; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+.sw { width: 34px; height: 34px; border: 0; box-shadow: var(--frame); cursor: pointer; }
+.sw.on { outline: 3px solid var(--gold); outline-offset: 3px; }
+.btn.sm { font-size: 15px; min-height: 32px; padding: 4px 10px; margin-top: 4px; }
+.pbcharts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.pbc { margin: 0; padding: 8px; background: #fff; box-shadow: var(--frame); }
+.pbc figcaption { font: 17px var(--pix); display: flex; justify-content: space-between; }
+.pbc svg { width: 100%; height: auto; display: block; }

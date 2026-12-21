@@ -185,7 +185,7 @@
     if (now - dailyT > 30e3) { dailyT = now; checkDaily(); }
     if (now - achT > 1000) {   // Erfolge, Tagesaufgaben, Rangliste
       const first = !achT; achT = now;
-      X.rollTasks(st);
+      X.rollTasks(st); LG.notify.tick(st);
       const got = X.checkAch(st);
       if (got.length && first) { if (got.length > 1) UI.toast(`${got.length} Abzeichen schon verdient – siehe Ziele`, 'good'); else UI.toast(`Abzeichen: ${got[0].name}`, 'good'); }
       else if (got.length) { LG.audio.sfx('fanfare'); for (const a of got) UI.toast(`Abzeichen: ${a.name}!`, 'good'); }
@@ -211,14 +211,16 @@
   }
   function drawNight(c, n) {
     if (n <= 0) return;
+    const warm = Math.sin(Math.min(1, n) * Math.PI);   // Abend- und Morgenrot in der Dämmerung
+    if (warm > 0.02) { c.fillStyle = `rgba(255,110,40,${0.2 * warm})`; c.fillRect(0, 0, M.W, M.H); }
     c.fillStyle = `rgba(14,20,48,${0.5 * n})`;
     c.fillRect(0, 0, M.W, M.H);
     c.globalCompositeOperation = 'lighter';
-    const trackLights = st.upg.flutlicht > 0;
+    const trackLights = st.upg.flutlicht > 0, on = n > 0.35;   // Flutlicht geht in der Dämmerung an, ausgebaut heller
     M.LIGHTS.forEach(([x, y], i) => {
-      if (i >= 6 && !trackLights) return;
-      const rad = i < 6 ? 60 : 90, gr = c.createRadialGradient(x, y, 2, x, y, rad);
-      gr.addColorStop(0, `rgba(255,236,180,${0.32 * n})`); gr.addColorStop(1, 'rgba(255,236,180,0)');
+      if (i >= 6 && !on) return;
+      const rad = i < 6 ? 60 : trackLights ? 95 : 70, gr = c.createRadialGradient(x, y, 2, x, y, rad);
+      gr.addColorStop(0, `rgba(255,236,180,${(i < 6 || trackLights ? 0.32 : 0.22) * n})`); gr.addColorStop(1, 'rgba(255,236,180,0)');
       c.fillStyle = gr; c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     });
     c.fillStyle = `rgba(255,214,120,${0.6 * n})`;   // erleuchtete Fenster/Oberlichter

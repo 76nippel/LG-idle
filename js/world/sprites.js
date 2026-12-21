@@ -9,10 +9,10 @@
   const S = 11, cache = new Map();
 
   function palette(m) {
-    return { h: m.hair, s: m.skin, t: m.shirt, k: LG.map.shadeHex(m.shirt, -38), p: m.shorts, o: '#1b1b1f' };
+    return { h: m.hair, s: m.skin, t: m.shirt, k: LG.map.shadeHex(m.shirt, -38), p: m.shorts, o: m.shoes || '#1b1b1f' };
   }
   function atlas(m) {
-    const key = [m.hair, m.skin, m.shirt, m.shorts].join();
+    const key = [m.hair, m.skin, m.shirt, m.shorts, m.shoes].join();
     if (cache.has(key)) return cache.get(key);
     const pal = palette(m), cv = document.createElement('canvas');
     cv.width = S * 4; cv.height = S * 8;

@@ -22,13 +22,13 @@
       log: Array.isArray(o.log) ? o.log.filter(k => typeof k === 'string') : [],
       chars: o.chars && typeof o.chars === 'object' ? o.chars : {},
       records: Object.assign({ team: {}, course: {}, champ: {}, season: {} }, o.records && typeof o.records === 'object' ? o.records : {}),
-      prestige: num(o.prestige), trophies: Array.isArray(o.trophies) ? o.trophies : [], items: Array.isArray(o.items) ? o.items.filter(i => typeof i === 'string') : [], cash: num(o.cash), cashTotal: num(o.cashTotal)
+      prestige: num(o.prestige), trophies: Array.isArray(o.trophies) ? o.trophies : [], items: Array.isArray(o.items) ? o.items.filter(i => typeof i === 'string') : [], cash: num(o.cash), cashTotal: num(o.cashTotal), rivalW: num(o.rivalW), rivalL: num(o.rivalL)
     };
     return c;
   };
   K.rec = function (st, id) {
     const all = st.comp.chars, r = all[id] = all[id] && typeof all[id] === 'object' ? all[id] : {};
-    for (const [k, v] of [['pb', {}], ['sb', {}], ['quals', {}], ['champs', []], ['last', []]]) if (typeof r[k] !== 'object' || !r[k]) r[k] = v;
+    for (const [k, v] of [['pb', {}], ['sb', {}], ['quals', {}], ['champs', []], ['last', []], ['hist', {}]]) if (typeof r[k] !== 'object' || !r[k]) r[k] = v;
     for (const k of ['wins', 'pods', 'starts', 'rx', 'prepWeek', 'restUntil']) r[k] = num(r[k]);
     if (!LG.compPrep[r.prep]) r.prep = 'normal';
     if (!r.form || typeof r.form !== 'object') r.form = {};
@@ -145,6 +145,9 @@
       const s = { spd: 6 + r() * 4, end: 6 + r() * 4, con: 4 + r() * 5 };
       out.push({ name, club: nat === 'GER' ? pickR(r, clubs) : nat, nat, P, con: s.con, end: s.end, tactic: pickR(r, ['Tempo', 'Gleichmäßig', 'Endspurt']), pb: Math.round(K.timeOf(dist, P + 0.4 + r() * 2) * 100) / 100 });
     }
+    // Rivale: ein:e Läufer:in vom festen Gegner-Verein, wird jede Saison stärker
+    const rn = pickR(r, K.RIVAL.names), sp = L.fieldP[1] - L.fieldP[0], P = L.fieldP[0] + sp * Math.min(1.1, 0.62 + 0.07 * (ev.season - 1));
+    out[out.length - 1] = { name: rn, club: K.RIVAL.club, nat: 'GER', P, con: 7, end: 8, tactic: 'Endspurt', rival: true, pb: Math.round(K.timeOf(dist, P + 1) * 100) / 100 };
     fieldCache.set(key, out);
     return out;
   };
@@ -170,12 +173,12 @@
       let g = gauss(r);
       if (rec.prep === 'regeneration' && g < 0) g *= 0.5;
       const P = K.meanPerf(st, c, ev, dist) + g * sdOf(c.stats.con);
-      rows.push({ own: true, id, name: c.name, club: 'LG Region Regensburg', tactic: K.tactic(c), end: c.stats.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: rec.pb[dist] || null });
+      rows.push({ own: true, id, name: c.name, club: K.club(st), tactic: K.tactic(c), end: c.stats.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: rec.pb[dist] || null });
     }
     const wp = LG.weather.pen(ev, dist, null);   // Gegner: durchschnittlicher Wetterabzug
     for (const o of K.field(st, ev, dist)) {
       const P = o.P - wp + gauss(r) * sdOf(o.con) + (r() - 0.5);
-      rows.push({ own: false, name: o.name, club: o.club, tactic: o.tactic, end: o.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: o.pb });
+      rows.push({ own: false, rival: !!o.rival, name: o.name, club: o.club, tactic: o.tactic, end: o.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: o.pb });
     }
     rows.sort((a, b) => a.time - b.time);
     rows.forEach((x, i) => { x.place = i + 1; x.gap = Math.round((x.time - rows[0].time) * 100) / 100; x.pb = x.pbBefore ? Math.min(x.pbBefore, x.time) : x.time; x.isPb = !x.pbBefore || x.time < x.pbBefore; });
@@ -211,6 +214,16 @@
     if (!it || st.comp.items.includes(id) || st.comp.cash < p) return null;
     st.comp.cash -= p; st.comp.items.push(id); return it;
   };
+  K.club = st => st.clubName || 'LG Region Regensburg';
+  K.RIVAL = { club: 'TSV Isarwölfe', names: ['Lukas Brandl', 'Felix Moosbauer', 'Simon Rieger', 'Jakob Huber', 'Tobias Wimmer'] };
+  // Sichtbare Ausrüstung: goldenes Trikot und Schuhfarbe passend zum Untergrund (Training = beste Schuhe)
+  const SHOES = { proto: '#ff3df0', prospk: '#ffb000', spikes: '#ff5a1f', racer: '#2fe0c0', xc: '#9bdc28', trainer: '#f3ecdf' };
+  K.gearLook = function (st, m, surf) {
+    const it = st.comp ? st.comp.items : [], pick = l => l.find(i => it.includes(i));
+    const order = surf === 'track' || surf === 'indoor' ? ['proto', 'prospk', 'spikes'] : surf === 'road' ? ['proto', 'racer'] : surf === 'cross' ? ['proto', 'xc'] : ['proto', 'racer', 'trainer'];
+    const shoe = pick(order), gold = it.includes('kit');
+    return shoe || gold ? Object.assign({}, m, { shirt: gold ? '#e2b23c' : m.shirt, shoes: shoe ? SHOES[shoe] : m.shoes }) : m;
+  };
   K.run = function (st, ev, dist, ids) {
     ids = [...new Set(ids)];
     const other = K.nominatedElsewhere(st, ev, dist);
@@ -229,6 +242,7 @@
       if (row.place <= 3) cr.pods++;
       cr.last.unshift({ name: ev.name, dist, time: row.time, place: row.place, of: rows.length, date: ev.date });
       cr.last.length = Math.min(cr.last.length, 10);
+      const hl = cr.hist[dist] = Array.isArray(cr.hist[dist]) ? cr.hist[dist] : []; hl.push(row.time); if (hl.length > 40) hl.shift();   // Verlauf für die Grafik
       if (ev.champ) { cr.champs.unshift({ name: ev.name, dist, place: row.place, season: ev.season }); cr.champs.length = Math.min(cr.champs.length, 30); }
       if (row.isPb) { res.pbs.push({ id: row.id, name: c.name, time: row.time, old: cr.pb[dist] || null }); cr.pb[dist] = row.time; }
       const sk = ev.season + '|' + dist;
@@ -263,6 +277,12 @@
       if (!om || best.time < om.t) { rec.champ[mk] = { t: best.time, who: best.name, club: best.club, season: ev.season }; if (om) res.records.push({ kind: 'Meisterschaftsrekord', who: best.name, t: best.time, old: om.t }); }
     }
     st.comp.trophies.length = Math.min(st.comp.trophies.length, 100);
+    const rv = rows.find(x => x.rival);
+    if (rv) {   // Duell mit dem Rivalen: vorderste eigene Person gegen den Rivalen
+      const best = Math.min(...rows.filter(x => x.own).map(x => x.place));
+      res.rival = { win: best < rv.place, name: rv.name, place: rv.place };
+      if (best < rv.place) { st.comp.rivalW++; res.cash += Math.round(L.purse * 0.5); res.prestige += 2 + L.order * 2; } else st.comp.rivalL++;
+    }
     st.comp.prestige += res.prestige;
     st.comp.cash += res.cash; st.comp.cashTotal += res.cash;
     E.earn(st, res.meters); st.xp += res.xp;

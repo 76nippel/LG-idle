@@ -75,6 +75,7 @@ for (const m of LG.members) m.distances = OWN_D[m.id] || ALL_D;
 LG.members.find(m => m.id === 'paul').aura = '∞';   // Extra-Wert nur zur Anzeige, fließt in keine Rechnung ein
 
 LG.memberById = Object.fromEntries(LG.members.map(m => [m.id, m]));
+LG.allDistances = ALL_D;
 LG.rarityOf = m => LG.rarities[m.rarity] || LG.rarities.common;
 LG.memberOf = b => LG.memberById[b.resident] ||
   { id: '?', name: 'Noch frei', rarity: 'common', stats: { end: 5, con: 5, spd: 5, str: 5, pot: 5, men: 5 }, specialty: '–', distance: '', motto: '', shirt: '#9a968c', shorts: '#23252b', hair: '#3a2a1c', skin: '#e3b48a', skills: [] };

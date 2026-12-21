@@ -8,11 +8,12 @@
 
   // ---- Läufer:innen = freigeschaltete Charaktere ----
   A.sync = function (st) {
-    A.runners = A.runners.filter(r => st.chars[r.c.id] > 0);
+    A.runners = A.runners.filter(r => st.chars[r.c.id] > 0 && LG.memberById[r.c.id] === r.c);
+    for (const r of A.runners) r.at = SP.atlas(LG.comp.gearLook(st, r.c));   // Ausrüstung sichtbar
     LG.members.filter(c => st.chars[c.id] > 0).forEach((c, i) => {
       if (A.runners.some(r => r.c === c)) return;
       const r = M.laneR(i);
-      A.runners.push({ c, at: SP.atlas(c), R: LG.rarityOf(c), lane: i % T.lanes, r, s: rnd() * M.perim(r), mode: 'lap', modeT: 15 + rnd() * 25, drill: null, anim: 0, phase: rnd() * 6, x: 0, y: 0, a: 0, spd: 0 });
+      A.runners.push({ c, at: SP.atlas(LG.comp.gearLook(st, c)), R: LG.rarityOf(c), lane: i % T.lanes, r, s: rnd() * M.perim(r), mode: 'lap', modeT: 15 + rnd() * 25, drill: null, anim: 0, phase: rnd() * 6, x: 0, y: 0, a: 0, spd: 0 });
     });
   };
   function updRunner(r, dt, st, bf) {

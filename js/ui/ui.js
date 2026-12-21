@@ -230,7 +230,7 @@
     menu() {
       const s = st();
       const h = `<dl class="stats">${row('Gesamt gelaufen', F.m(s.lifetime))}${row('Angefeuert', F.int(s.cheers) + '×')}${row('Dabei seit', new Date(s.started).toLocaleDateString('de-DE'))}</dl>
-        <div class="buy col">${btn('Musik: ' + (LG.audio.opt().music ? 'an' : 'aus'), 'snd', 'music', true, 'alt')}${btn('Geräusche: ' + (LG.audio.opt().sfx ? 'an' : 'aus'), 'snd', 'sfx', true, 'alt')}${btn('Jetzt speichern', 'save', '', true, 'alt')}${btn('Spielstand als Code kopieren', 'export', '', true, 'alt')}${btn('Spielstand per Code laden', 'import', '', true, 'alt')}${btn('Code einlösen', 'redeem', '', true, 'alt')}${btn('Neu anfangen', 'reset', '', true, 'red')}</div>
+        <div class="buy col">${btn('Musik: ' + (LG.audio.opt().music ? 'an' : 'aus'), 'snd', 'music', true, 'alt')}${btn('Geräusche: ' + (LG.audio.opt().sfx ? 'an' : 'aus'), 'snd', 'sfx', true, 'alt')}${btn('Jetzt speichern', 'save', '', true, 'alt')}${btn('Spielstand als Code kopieren', 'export', '', true, 'alt')}${btn('Spielstand per Code laden', 'import', '', true, 'alt')}${btn('Code einlösen', 'redeem', '', true, 'alt')}${btn('Spielfortschritt zurücksetzen', 'reset', '', true, 'red')}</div>
         <p class="muted">Der Spielstand wird automatisch in diesem Browser gespeichert. Mit dem Code nimmst du ihn auf ein anderes Gerät mit.</p>`;
       return { title: 'Menü', body: h };
     }
@@ -306,9 +306,9 @@
       catch (err) { UI.toast('Der Code ist ungültig.'); }
       return;
     } else if (act === 'reset') {
-      UI.modal(`<h2>Wirklich neu anfangen?</h2><p>Alle Kilometer, Gebäude und Ziele gehen verloren.</p><div class="buy">${btn('Ja, alles löschen', 'doreset', '', true, 'red')}${btn('Abbrechen', 'mclose', '', true, 'alt')}</div>`);
+      UI.modal(`<h2>Fortschritt zurücksetzen?</h2><p>Alle Kilometer, Läufer:innen, Gebäude, Wettkämpfe, Ziele und Abzeichen gehen verloren. Das kann man nicht rückgängig machen. Dein Name in der Rangliste bleibt und zeigt danach den neuen Stand.</p><div class="buy">${btn('Ja, alles löschen', 'doreset', '', true, 'red')}${btn('Abbrechen', 'mclose', '', true, 'alt')}</div>`);
       return;
-    } else if (act === 'doreset') { g().replaceState(LG.store.defaults()); UI.modalClose(); UI.close(); UI.toast('Neuer Spielstand.'); return; }
+    } else if (act === 'doreset') { const ns = LG.store.defaults(); ns.board = { id: s.board.id, name: s.board.name, sent: 0 }; g().replaceState(ns); UI.modalClose(); UI.close(); UI.toast('Spielfortschritt zurückgesetzt.'); LG.board.send(g().st).catch(() => {}); return; }
     else if (act === 'mclose') { UI.modalClose(); return; }
     else if (act === 'snd') { LG.audio.toggle(id); }
     else if (act === 'redeem') { UI.modal(`<h2>Code einlösen</h2><input id="rcode" autocomplete="off" autocapitalize="characters" placeholder="Code"><div class="buy">${btn('Einlösen', 'doredeem', '', true)}${btn('Abbrechen', 'mclose', '', true, 'alt')}</div>`); $('rcode').focus(); return; }

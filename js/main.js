@@ -19,7 +19,7 @@
     },
     cheer(wx, wy) {
       const gain = E.cheerGain(st);
-      E.earn(st, gain); st.cheers++;
+      E.earn(st, gain); st.cheers++; LG.audio.sfx('clap');
       A.boost = LG.config.cheerBoostSec;
       if (wx === undefined) { const r = A.runners[Math.floor(Math.random() * A.runners.length)]; wx = r ? r.x : M.T.cx; wy = r ? r.y : M.T.cy1; }
       floats.push({ x: wx, y: wy, t: 0, text: '+' + F.m(gain) });
@@ -36,7 +36,7 @@
     },
     doubleOffline() {   // einmal pro Rückkehr
       if (!offline) return;
-      E.earn(st, offline); A.boost = LG.config.cheerBoostSec;
+      E.earn(st, offline); LG.audio.sfx('coin'); A.boost = LG.config.cheerBoostSec;
       UI.toast(`Verdoppelt! +${F.m(offline)}`, 'good'); offline = 0; LG.store.save(st); UI.hud(true);
     },
     claimDaily() {
@@ -44,11 +44,11 @@
       if (d.last === today) return;
       d.streak = d.last === dayKey(-1) ? d.streak + 1 : 1; d.last = today;
       const gain = dailyPending || dailyGain(d.streak); dailyPending = 0;   // so viel wie angezeigt
-      E.earn(st, gain);
+      E.earn(st, gain); LG.audio.sfx('coin');
       UI.toast(`Tag ${d.streak}: +${F.m(gain)}`, 'good'); LG.store.save(st); UI.hud(true);
     },
     onChar(kind, c, before) {
-      if (kind === 'unlock') { A.sync(st); A.burst(c); sel = { type: 'm', id: c.id, follow: true }; UI.reveal(c); }
+      if (kind === 'unlock') { LG.audio.sfx('fanfare'); A.sync(st); A.burst(c); sel = { type: 'm', id: c.id, follow: true }; UI.reveal(c); }
       else {
         const r = A.runners.find(q => q.c === c), L = st.chars[c.id];
         if (r) floats.push({ x: r.x, y: r.y, t: 0, text: 'Stufe ' + L });

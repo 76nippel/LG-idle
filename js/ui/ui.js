@@ -196,7 +196,7 @@
     menu() {
       const s = st();
       const h = `<dl class="stats">${row('Gesamt gelaufen', F.m(s.lifetime))}${row('Angefeuert', F.int(s.cheers) + '×')}${row('Dabei seit', new Date(s.started).toLocaleDateString('de-DE'))}</dl>
-        <div class="buy col">${btn('Jetzt speichern', 'save', '', true, 'alt')}${btn('Spielstand als Code kopieren', 'export', '', true, 'alt')}${btn('Spielstand per Code laden', 'import', '', true, 'alt')}${btn('Code einlösen', 'redeem', '', true, 'alt')}${btn('Neu anfangen', 'reset', '', true, 'red')}</div>
+        <div class="buy col">${btn('Musik: ' + (LG.audio.opt().music ? 'an' : 'aus'), 'snd', 'music', true, 'alt')}${btn('Geräusche: ' + (LG.audio.opt().sfx ? 'an' : 'aus'), 'snd', 'sfx', true, 'alt')}${btn('Jetzt speichern', 'save', '', true, 'alt')}${btn('Spielstand als Code kopieren', 'export', '', true, 'alt')}${btn('Spielstand per Code laden', 'import', '', true, 'alt')}${btn('Code einlösen', 'redeem', '', true, 'alt')}${btn('Neu anfangen', 'reset', '', true, 'red')}</div>
         <p class="muted">Der Spielstand wird automatisch in diesem Browser gespeichert. Mit dem Code nimmst du ihn auf ein anderes Gerät mit.</p>`;
       return { title: 'Menü', body: h };
     }
@@ -276,6 +276,7 @@
       return;
     } else if (act === 'doreset') { g().replaceState(LG.store.defaults()); UI.modalClose(); UI.close(); UI.toast('Neuer Spielstand.'); return; }
     else if (act === 'mclose') { UI.modalClose(); return; }
+    else if (act === 'snd') { LG.audio.toggle(id); }
     else if (act === 'redeem') { UI.modal(`<h2>Code einlösen</h2><input id="rcode" autocomplete="off" autocapitalize="characters" placeholder="Code"><div class="buy">${btn('Einlösen', 'doredeem', '', true)}${btn('Abbrechen', 'mclose', '', true, 'alt')}</div>`); $('rcode').focus(); return; }
     else if (act === 'doredeem') {
       const code = $('rcode').value.trim().toUpperCase();

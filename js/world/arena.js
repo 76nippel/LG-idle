@@ -136,10 +136,10 @@
     $('ares').hidden = true; $('ares').innerHTML = ''; $('arank').hidden = false;
     $('arena').hidden = false; A.open = true;
     setSpeedBtns(); resize();
-    LG.ui.close();
+    LG.ui.close(); LG.audio.scene('race');
   };
   A.close = function () {
-    A.open = false; R = null; $('arena').hidden = true;
+    A.open = false; R = null; $('arena').hidden = true; LG.audio.scene('lobby');
   };
   function clubColor(club) { let h = 0; for (const ch of club) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ['#d9d4c7', '#6c8fb5', '#b8574a', '#e3c35a', '#5d7d58', '#8b6aa8', '#2d3a4f', '#cf7c48', '#3a8fa0', '#a04a6a'][h % 10]; }
 
@@ -165,7 +165,7 @@
     const c = cv().getContext('2d');
     if (cv().width !== Math.round(innerWidth * dpr) || vw !== innerWidth || vh !== innerHeight) resize();
     // Uhr
-    if (R.t < 0) R.t += dt;
+    if (R.t < 0) { R.t += dt; if (R.t >= 0) LG.audio.sfx('gun'); }
     else if (!R.shown) R.t += dt * R.k * speed;
     if (R.t < 0) { const n = Math.ceil(-R.t); $('acount').textContent = n; $('acount').hidden = false; }
     else if (R.t < R.k * 0.8) { $('acount').textContent = 'Los!'; $('acount').hidden = false; }
@@ -203,6 +203,7 @@
     // Publikum
     const lead = order[0], hype = R.shown ? 1 : Math.max(0.15, Math.min(1, (lead.d / R.m - 0.75) * 4));
     const now = performance.now() / 1000;
+    LG.audio.hype(R.t < 0 ? 0.1 : hype);
     for (const p of crowd) {
       const jump = Math.sin(now * 9 + p.ph) > 1 - hype * 1.4 ? 1 : 0;
       c.fillStyle = p.c; c.fillRect(p.x, p.y - jump, 2, 2);
@@ -274,6 +275,7 @@
   function showResults() {
     const res = R.res, own = res.rows.filter(x => x.own), best = own.reduce((a, b) => (a.place < b.place ? a : b));
     $('arank').hidden = true;
+    LG.audio.sfx('cheer'); if (best.place <= 3) LG.audio.sfx('fanfare');
     let h = '';
     if (best.place <= 3) {
       h += `<div class="cele p${best.place}"><b>${best.place === 1 ? (res.ev.champ ? 'MEISTER:IN!' : 'SIEG!') : best.place === 2 ? 'SILBER!' : 'BRONZE!'}</b><span>${esc(best.name)} · Platz ${best.place}</span></div>`;

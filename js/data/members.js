@@ -11,7 +11,8 @@ LG.rarities = {
   rare:      { name: 'Rare',      order: 1, unlock: 25e3,  level: 4,  base: 10,  upCost: 2000,  color: '#3d7fd6', glow: '#9cc4ff' },
   epic:      { name: 'Epic',      order: 2, unlock: 5e6,   level: 9,  base: 25,  upCost: 2e5,   color: '#9b4fd1', glow: '#d6a8ff' },
   legendary: { name: 'Legendary', order: 3, unlock: 2.5e8, level: 14, base: 60,  upCost: 1e7,   color: '#e2a72a', glow: '#ffe08a' },
-  mythic:    { name: 'Mythic',    order: 4, unlock: 2e10,  level: 18, base: 150, upCost: 5e8,   color: '#e2405e', glow: '#ff9fb2' }   // noch ohne Charaktere
+  goated:    { name: 'Goated',    order: 4, unlock: 2e9,   level: 16, base: 100, upCost: 1e8,   color: '#d01f1f', glow: '#ff6b5a' },   // Philipps Sonderstufe, nur Paul
+  mythic:    { name: 'Mythic',    order: 5, unlock: 2e10,  level: 18, base: 150, upCost: 5e8,   color: '#e2405e', glow: '#ff9fb2' }   // noch ohne Charaktere
 };
 
 LG.statNames = { end: 'Endurance', con: 'Consistency', spd: 'Speed', str: 'Strength', pot: 'Potential', men: 'Mentality' };
@@ -24,7 +25,7 @@ const C_ = (id, name, rarity, end, con, spd, str, pot, men, shirt) => ({
 LG.members = [
   C_('elias',    'Elias',    'legendary', 9.5, 9.5, 9,   9,   9,   9,   '#e8b730'),
   C_('adane',    'Adane',    'legendary', 10,  9,   9.5, 6,   9.5, 10,  '#f2f0ea'),
-  C_('paul',     'Paul',     'epic',      8.5, 8,   7,   6,   9.5, 8.5, '#2f6fb3'),
+  C_('paul',     'Paul',     'goated',     8.5, 8,   7,   6,   9.5, 8.5, '#2f6fb3'),
   C_('liam',     'Liam',     'epic',      9,   8.5, 8,   4,   9.5, 8.5, '#2f8f5b'),
   C_('eddie',    'Eddie',    'epic',      8,   8,   9.5, 8,   9,   10,  '#e0703a'),
   C_('leander',  'Leander',  'epic',      9.5, 10,  7,   7.5, 9.5, 9,   '#7d4bb0'),
@@ -40,6 +41,7 @@ LG.members = [
 // Distanzen (Philipps Vorgabe): alle 1500 m bis Halbmarathon + Cross, Juri und Eddie bleiben Mittelstrecke
 const ALL_D = ['1500', '3000', '5000', '10k', 'hm', 'cross'], OWN_D = { juri: ['800', '1500', '3000'], eddie: ['800', '1500', '3000'] };
 for (const m of LG.members) m.distances = OWN_D[m.id] || ALL_D;
+LG.members.find(m => m.id === 'paul').aura = '∞';   // Extra-Wert nur zur Anzeige, fließt in keine Rechnung ein
 
 LG.memberById = Object.fromEntries(LG.members.map(m => [m.id, m]));
 LG.rarityOf = m => LG.rarities[m.rarity] || LG.rarities.common;

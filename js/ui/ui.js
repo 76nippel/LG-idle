@@ -13,7 +13,8 @@
   // Charakterkarte mit Rahmen in Seltenheitsfarbe; big = große Karte im Detailfenster
   function card(c, s, big) {
     const R = LG.rarityOf(c), lvl = s.chars[c.id] || 0;
-    const stats = Object.entries(LG.statNames).map(([k, n]) => `<div><span>${big ? n : n.slice(0, 3)}</span><i style="--w:${c.stats[k] * 10}%"></i><b>${String(c.stats[k]).replace('.', ',')}</b></div>`).join('');
+    const stats = Object.entries(LG.statNames).map(([k, n]) => `<div><span>${big ? n : n.slice(0, 3)}</span><i style="--w:${c.stats[k] * 10}%"></i><b>${String(c.stats[k]).replace('.', ',')}</b></div>`).join('')
+      + (c.aura ? `<div class="aura"><span>${big ? 'Aura' : 'Aur'}</span><i style="--w:100%"></i><b>${c.aura}/10</b></div>` : '');
     return `<div class="ccard r-${c.rarity}${lvl ? '' : ' locked'}${big ? ' lg' : ''}" style="--rc:${R.color};--rg:${R.glow}"${big ? '' : ` data-act="open-m" data-id="${esc(c.id)}"`}>
       <div class="ch"><span>${R.name}</span>${big && lvl ? '<b>Stufe ' + lvl + '</b>' : ''}</div>
       <div class="cp"><canvas data-sp="${esc(c.id)}"${big ? ' data-big="1"' : ''}></canvas></div>
@@ -170,7 +171,7 @@
         const ch = el.ok && !busy ? K.chances(s, ev, dist, c) : null;
         h += `<li class="${el.ok && !busy ? '' : 'locked'} ${on ? 'on' : ''}" style="--rc:${R.color}" ${el.ok && !busy && now ? `data-act="nom" data-id="${esc(key + '|' + c.id)}"` : ''}>
           <canvas data-sp="${esc(c.id)}"></canvas><div><b>${esc(c.name)} <small class="rc">${R.name}</small></b>
-          <span>${Object.keys(LG.statNames).map(k => k.toUpperCase().slice(0, 3) + ' ' + String(c.stats[k]).replace('.', ',')).join(' · ')}</span>
+          <span>${Object.keys(LG.statNames).map(k => k.toUpperCase().slice(0, 3) + ' ' + String(c.stats[k]).replace('.', ',')).join(' · ')}${c.aura ? ' · AUR ' + c.aura : ''}</span>
           <span>Distanzen: ${K.profile(c).map(d => D[d].name).join(', ')}</span>
           <span>PB ${K.fmt(rec.pb[dist])} · Training ${K.form(s, c.id, dist)}/100 · ${busy ? 'läuft schon eine andere Disziplin' : el.why}${K.overtrained(s, c) ? ' · <b class="no">übertrainiert</b>' : ''}</span></div>
           <em>${ch ? `Sieg ${F.pct(ch.win)}<br>Podium ${F.pct(ch.pod)}` : '–'}${el.ok && !busy && now ? `<i class="chk">${on ? '✓' : ''}</i>` : ''}</em></li>`;

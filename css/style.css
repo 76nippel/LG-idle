@@ -131,8 +131,8 @@ button { font: inherit; color: inherit; }
 .ccard.lg .cs i { height: 7px; }
 .ccard.lg .cs b { font-size: 14px; }
 .ccard.lg .cs { padding: 4px 12px 12px; }
-.r-legendary .ch, .r-mythic .ch, .r-epic .ch { background: linear-gradient(90deg, var(--rc), var(--rg), var(--rc)); background-size: 200% 100%; animation: shine 3s linear infinite; }
-.r-legendary:not(.locked)::after, .r-mythic:not(.locked)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.45) 50%, transparent 60%); background-size: 250% 100%; animation: shine 2.6s linear infinite; pointer-events: none; }
+.r-legendary .ch, .r-goated .ch, .r-mythic .ch, .r-epic .ch { background: linear-gradient(90deg, var(--rc), var(--rg), var(--rc)); background-size: 200% 100%; animation: shine 3s linear infinite; }
+.r-legendary:not(.locked)::after, .r-goated:not(.locked)::after, .r-mythic:not(.locked)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.45) 50%, transparent 60%); background-size: 250% 100%; animation: shine 2.6s linear infinite; pointer-events: none; }
 @keyframes shine { from { background-position: 200% 0; } to { background-position: -50% 0; } }
 .btn.rar { background: var(--rc, var(--green)); }
 .who { box-shadow: inset 4px 0 0 var(--rc, transparent); }
@@ -262,3 +262,7 @@ button { font: inherit; color: inherit; }
 .pc.p2 .blk { height: 70px; background: #a9adb5; }
 .pc.p3 .blk { height: 50px; background: #c98a52; }
 .pc.own b { color: var(--red2); }
+.ccard .cs .aura { grid-template-columns: 2.2em minmax(0, 1fr) 2.8em; }
+.ccard.lg .cs .aura { grid-template-columns: 7.5em minmax(0, 1fr) 3.4em; }
+.ccard .cs .aura i { background: linear-gradient(90deg, var(--rc), var(--rg), var(--rc)); background-size: 200% 100%; animation: shine 2s linear infinite; }
+.ccard .cs .aura b { color: var(--rc); }

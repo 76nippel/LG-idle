@@ -240,7 +240,7 @@
         const ok = sel.length > 0 && sel.length + used.length <= ev.slots;
         h += `<div class="buy">${btn(`${D[dist].kind === 'run' ? 'Rennen' : 'Wettkampf'} starten<small>${sel.length} von ${ev.slots - used.length} nominiert</small>`, 'race', key, ok, 'red')}</div>`;
       } else h += `<p class="muted">Dieser Wettkampf ist noch zu weit weg. Starten kannst du alles aus der laufenden Saison und den nächsten ${LG.compConfig.aheadWeeks} Wochen.</p>`;
-      h += `<p class="muted">Die Chancen sind geschätzt. Die Leistung ergibt sich aus Attributen, Trainingsstufe, Wettkampferfahrung, Ausrüstung, Vorbereitung und Tagesform. Höchstens ${LG.compConfig.maxOwn} eigene Starter:innen pro Wettkampf und Rubrik.</p>`;
+      h += `<p class="muted">Die Chancen sind geschätzt. Die Leistung ergibt sich aus Attributen, Trainingsstufe, Wettkampferfahrung, Ausrüstung, Vorbereitung und Tagesform. Höchstens ${LG.compConfig.maxOwn} eigene Starter:innen pro Wettkampf und Rubrik.</p><p class="muted"><b>Timing:</b> ${{ lauf: 'Kurz vor dem Ziel wird das Rennen langsam. Tippe den Endspurt, wenn der Balken im grünen Feld ist. Zu früh im Roten und die Person geht ein.', sprint: 'Tippe den Start, wenn der Balken im grünen Feld ist. Rot heißt Fehlstart oder verschlafen.', sprung: 'Tippe den Absprung im grünen Feld. Rot heißt übertreten bzw. gerissen.', wurf: 'Tippe den Abwurf im grünen Feld. Rot heißt ungültig.' }[D[dist].g]} Mentality macht das grüne Feld etwas breiter.</p>`;
       return { title: ev.name, body: h };
     },
     goals(tab = 'goals') {
@@ -456,9 +456,9 @@
       else if (sel.length + K.nominatedElsewhere(s, ev, d).length < ev.slots) sel.push(cid);
       else UI.toast(`Höchstens ${ev.slots} Startplätze.`);
     } else if (act === 'race') {
-      const [eid, d] = id.split('|'), ev = K.findEvent(s, eid), res = ev && K.run(s, ev, d, nomSel[id] || []);
-      if (!res) { UI.toast('Start nicht möglich.'); }
-      else { delete nomSel[id]; LG.store.save(s); UI.hud(true); LG.arena.play(res); return; }
+      const [eid, d] = id.split('|'), ev = K.findEvent(s, eid), ids = [...new Set(nomSel[id] || [])];
+      if (!K.canRun(s, ev, d, ids)) { UI.toast('Start nicht möglich.'); }
+      else { delete nomSel[id]; LG.arena.live(s, ev, d, ids); return; }   // Ergebnis wird nach den Timing-Spielen gespeichert
     } else if (act === 'replay') { const res = s.comp.results[id]; if (res) LG.arena.play(res); return; }
     else if (act === 'focusd') { const [cid, d] = id.split('|'); K.toggleFocus(s, cid, d); LG.store.save(s); }
     else if (act === 'prep') { const [cid, k] = id.split('|'), rec = K.rec(s, cid); if (rec.prep !== k) { rec.prep = k; rec.prepWeek = K.nowWeek(s); LG.store.save(s); } }

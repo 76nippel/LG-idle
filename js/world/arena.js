@@ -198,11 +198,56 @@
   }
   let R = null;   // laufendes Rennen
   const A = LG.arena = { open: false };
+
+  // ---------- Timing-Leiste: oben und unten rot, dann gelb, in der Mitte grün. Tippen stoppt den Balken ----------
+  let TM = null;
+  const QUAL = { green: 'PERFEKT!', yellow: 'GUT', red: 'DANEBEN' };
+  function timing(label, men, cb) {
+    TM = { label, t: 0, cb, g: 0.08 + 0.008 * (men || 5), y: 0.45, per: 1.5 };
+    const el = $('atime'); el.hidden = false; el.className = ''; el.querySelector('b').textContent = label; el.querySelector('em').textContent = 'Tippen!';
+    el.style.setProperty('--g', (TM.g * 100).toFixed(1) + '%'); el.style.setProperty('--y', (TM.y * 100).toFixed(1) + '%');
+  }
+  const tmPos = () => { const u = (TM.t / TM.per) % 1; return u < 0.5 ? -1 + 4 * u : 3 - 4 * u; };   // -1 (oben) … 1 (unten)
+  function tmResolve(forced) {
+    if (!TM) return;
+    const x = tmPos(), q = forced || (Math.abs(x) < TM.g ? 'green' : Math.abs(x) < TM.y ? 'yellow' : 'red'), cb = TM.cb, el = $('atime');
+    TM = null;
+    el.querySelector('em').textContent = forced ? 'zu langsam' : q === 'red' ? (x < 0 ? 'ZU FRÜH!' : 'ZU SPÄT!') : QUAL[q];
+    el.className = 'q-' + q; LG.audio.sfx(q === 'green' ? 'roar' : 'finish');
+    setTimeout(() => { if (!TM) { el.hidden = true; el.className = ''; } }, 650);
+    cb(q);
+  }
+  function tmTick(dt) {
+    if (!TM) return;
+    TM.t += dt;
+    $('atime').style.setProperty('--p', ((tmPos() + 1) * 50).toFixed(2) + '%');
+    if (TM.t > 6) tmResolve('yellow');   // nicht getippt: wird als „gut“ gewertet
+  }
+  // Live-Wettkampf: erst ansehen und timen, dann mit den Timing-Ergebnissen speichern
+  A.live = function (st, ev, dist, ids) {
+    const rows = K.simulate(st, ev, dist, ids), night = !ev.indoor && LG.weather.night();
+    A.play({ key: ev.id + '|' + dist, ev: { id: ev.id, name: ev.name, lvl: ev.lvl, city: ev.city, date: ev.date, champ: ev.champ, indoor: ev.indoor, season: ev.season, time: ev.time }, dist, rows, wx: ev.indoor ? null : LG.weather.now(), night, pbs: [], quals: [], records: [], trophies: [], cash: 0, meters: 0, xp: 0, prestige: 0, live: true }, { st, ev, ids, over: {} });
+  };
+  function commit() {
+    const L = R && R.live; if (!L || L.done) return;
+    L.done = true;
+    if (R.field) for (const rn of R.runners) if (rn.row.own) {   // nicht getimte Versuche zählen als „gut“
+      R.seq.filter(q => q.rn === rn && q.mark === undefined).forEach(q => { q.mark = ownMark(rn, 'yellow'); });
+      const v = R.seq.filter(q => q.rn === rn && q.mark).map(q => q.mark);
+      L.over[rn.row.id] = v.length ? { mark: Math.max(...v) } : { nm: true };
+    }
+    const res = K.run(L.st, L.ev, R.dist, L.ids, L.over);
+    if (!res) { LG.ui.toast('Ergebnis konnte nicht gespeichert werden.'); return; }
+    LG.store.save(L.st); LG.ui.hud(true);
+    for (const rn of R.runners) rn.row = res.rows.find(x => (rn.row.own ? x.id === rn.row.id : !x.own && x.name === rn.row.name)) || rn.row;
+    R.res = res;
+  }
   let vw = 0, vh = 0, dpr = 1, rot = false, cam = { x: cx, y: cy, z: 1 }, near = false, speed = 1, confetti = [], rankT = 0, cz = 1;
   const cv = () => $('acv');
 
-  A.play = function (res) {
-    if (LG.isField(res.dist)) return playField(res);
+  A.play = function (res, live) {
+    TM = null; $('atime').hidden = true;
+    if (LG.isField(res.dist)) { playField(res); R.live = live || null; return; }
     const ev = res.ev, dist = res.dist, sk = surfOf(dist, ev), m = D[dist].m, lanes = m <= 400, n = res.rows.length;
     const co = sk === 'road' || sk === 'cross' ? buildCourse(sk, ev.name) : null;
     if (co) crowd = co.fans; else { buildStatic(sk); buildCrowd(sk); }
@@ -213,10 +258,21 @@
       const o0 = lanes ? i * (LANES - 0.6) / Math.max(1, n - 1) : (i % LANES) * 0.8;   // Sprint: jede:r bleibt auf der eigenen Bahn
       return { row, mem, fin: false, at: SP.atlas(mem), off: o0, off0: o0, d: 0, wob: r() * 6, frame: 0, fp: 0, R: own ? LG.rarityOf(own) : row.own ? LG.rarities.common : null };
     });
-    const durReal = m < 800 ? 6 + 2.5 * Math.log2(m / 50) : 16 + 6 * Math.log2(m / 800);
+    const durReal = m < 800 ? 6 + 2.5 * Math.log2(m / 50) : 9 + 3.5 * Math.log2(m / 800);   // Langstrecke kompakt, der Schluss läuft langsamer
     R = { res, ev, dist, sk, m, lanes, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, course: co, close: res.rows.length > 1 && res.rows[1].time - res.rows[0].time < (lanes ? 0.05 : 1), finCam: false, finDone: false, finHold: 0, flash: 0, slow: 1, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18 };
     R.startP = FIN / loopLen(laneR(0)) * R.loop - m;   // Start so legen, dass das Ziel auf der Ziellinie liegt
     R.hurdles = hurdlesOf(D[dist].hurdles, m, R.startP);
+    R.live = live || null; R.kickZone = lanes ? 0 : Math.min(400, Math.max(150, m * 0.12));
+    for (const rn of runners) rn.base = rn.row.time;
+    if (R.live && lanes) {   // Sprint: Start timen, eine Leiste je eigener Person
+      R.hold = true;
+      const own = runners.filter(rn => rn.row.own), next = i => {
+        if (!R || !R.hold) return;
+        if (i >= own.length) { R.hold = false; return; }
+        const rn = own[i]; timing('Start · ' + rn.row.name, LG.memberById[rn.row.id].stats.men, q => { setDP(rn, { green: 1.5, yellow: 0, red: -2.5 }[q]); setTimeout(() => next(i + 1), 500); });
+      };
+      setTimeout(() => next(0), 600);
+    }
     speed = 1; near = false; confetti = [];
     $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}${res.wx ? ' · ' + LG.weather.types[res.wx].name : ''}${res.night ? ' · Flutlicht' : ''}`;
     $('aname').textContent = `${ev.name} – ${D[dist].name}`;
@@ -227,6 +283,8 @@
     LG.ui.close(); LG.audio.scene('race');
   };
   A.close = function () {
+    if (R) commit();
+    TM = null; $('atime').hidden = true;
     A.open = false; R = null; $('arena').hidden = true; LG.audio.scene('lobby');
   };
   // Hürden-Positionen (Meter ab Start). Hindernis: 4 Balken je Runde an festen Stellen der Bahn
@@ -270,23 +328,28 @@
     if (vw !== cv().clientWidth || vh !== cv().clientHeight) resize();
     if (R.field) return fieldFrame(c, dt);
     // Uhr
-    if (R.t < 0) { R.t += dt; if (R.t >= 0) LG.audio.sfx('gun'); }
+    tmTick(dt);
+    if (R.hold) { $('acount').textContent = 'Auf die Plätze'; $('acount').hidden = false; }
+    else if (R.t < 0) { R.t += dt; if (R.t >= 0) LG.audio.sfx('gun'); }
     else if (!R.shown) R.t += dt * R.k * speed * R.slow;
-    if (R.t < 0) { const n = Math.ceil(-R.t); $('acount').textContent = n; $('acount').hidden = false; }
+    if (R.hold) { /* wartet auf das Start-Timing */ }
+    else if (R.t < 0) { const n = Math.ceil(-R.t); $('acount').textContent = n; $('acount').hidden = false; }
     else if (R.t < R.k * 0.8) { $('acount').textContent = 'Los!'; $('acount').hidden = false; }
     else $('acount').hidden = true;
     const t = Math.max(0, R.t);
     // Positionen + Ausweichen nach außen
     for (const rn of R.runners) {
       const T = rn.row.time, dPrev = rn.d;
-      rn.d = t <= T ? R.m * prog(t, rn.row) : R.m + 14 * (1 - Math.exp(-(t - T) / 4));
+      const kk = rn.kick;
+      rn.d = kk && t > kk.t0 ? (t <= T ? kk.d0 + (R.m - kk.d0) * (t - kk.t0) / (T - kk.t0) : R.m + 14 * (1 - Math.exp(-(t - T) / 4)))
+        : t <= T ? R.m * prog(t, rn.row) : R.m + 14 * (1 - Math.exp(-(t - T) / 4));
       rn.fp += (rn.d - dPrev) * 1.2;
       if (!rn.fin && rn.d >= R.m) {   // Zieleinlauf: Jubel, am lautesten für Sieger:in und eigene Leute
         rn.fin = true;
         if (!R.firstIn && R.finCam) R.flash = 1;   // Zielfoto-Blitz
         if (!R.firstIn || rn.row.own) LG.audio.sfx(rn.row.own || !R.firstIn ? 'roar' : 'finish'); else LG.audio.sfx('finish');
         R.firstIn = true;
-        if (rn.row.own && R.runners.every(q => !q.row.own || q.fin)) $('anext').hidden = false;   // alle eigenen im Ziel
+        if (rn.row.own && R.runners.every(q => !q.row.own || q.fin)) { commit(); $('anext').hidden = false; }   // alle eigenen im Ziel
       }
     }
     const order = R.runners.slice().sort((a, b) => b.d - a.d);
@@ -302,7 +365,16 @@
       if (!R.finCam && order[0].d > R.m - (R.course ? 70 : Math.min(45, R.m * 0.3))) R.finCam = true;
       if (R.finCam && order[Math.min(2, order.length - 1)].d >= R.m && (R.finHold += dt) > 1.2) { R.finCam = false; R.finDone = true; }
     }
-    R.slow = R.finCam ? (R.close ? 0.3 : 0.55) : 1;
+    // Endspurt (Lauf, live): im letzten Abschnitt wird es langsam, je eigene Person eine Timing-Leiste
+    if (R.live && R.kickZone && !R.shown) {
+      const lead = order.find(rn => rn.row.own && !rn.fin && !rn.kickDone);
+      if (lead && lead.d >= R.m - R.kickZone && !TM && !R.skipped) {
+        R.inKick = true; lead.kickDone = true;
+        timing('Endspurt · ' + lead.row.name, LG.memberById[lead.row.id].stats.men, q => kick(lead, { green: 2.5, yellow: 0.5, red: -2 }[q]));
+      }
+      if (R.inKick && R.runners.every(rn => !rn.row.own || rn.fin)) R.inKick = false;
+    }
+    R.slow = TM ? 0.06 : R.finCam ? (R.close ? 0.3 : 0.55) : R.inKick ? 0.45 : 1;
     // Kamera
     const z0 = baseZ();
     let fx = cx, fy = cy, z = z0;
@@ -389,8 +461,20 @@
     }
     // Rangliste
     if (performance.now() - rankT > 200 && !R.shown) { rankT = performance.now(); rank(order, t); }
-    if (!R.shown && t > R.end + 2) { R.shown = true; $('anext').hidden = false; }
+    if (!R.shown && t > R.end + 2) { commit(); R.shown = true; $('anext').hidden = false; }
   };
+  const tPerP = dist => D[dist].ref * (D[dist].k || LG.compConfig.timeK);   // Sekunden je Leistungspunkt
+  function setDP(rn, dP) {
+    R.live.over[rn.row.id] = { dP };
+    rn.row.time = Math.round((rn.base - tPerP(R.dist) * dP) * 100) / 100;
+    R.end = Math.max(...R.runners.map(q => q.row.time));
+  }
+  function kick(rn, dP) {   // Endspurt: ab jetzt geradlinig ins Ziel, Zeit nach Timing
+    const t0 = Math.max(0, R.t), T = rn.base - tPerP(R.dist) * dP, rem0 = rn.base - t0, rem = Math.max(rem0 * 0.55, T - t0);
+    const dPx = (rn.base - (t0 + rem)) / tPerP(R.dist);
+    setDP(rn, dPx); rn.row.time = Math.max(rn.row.time, t0 + 0.2);
+    rn.kick = { t0, d0: rn.d };
+  }
 
   function scoreboard(c, t, lead) {
     const w = R.course ? 96 : Math.max(84, 46 * cam.z * 0.9), h = R.course ? 58 : Math.max(54, 50 * cam.z * 0.62);
@@ -471,10 +555,15 @@
       const best = -row.time, bi = Math.floor(rnd() * 3), att = [0, 1, 2].map(k => (k === bi ? best : rnd() < (g.t === 'v' ? 0.28 : 0.18) ? null : Math.round(best * (0.9 + rnd() * 0.09) * 100) / 100));
       return { row, mem, at: SP.atlas(mem), att, cur: 0, R: own ? LG.rarityOf(own) : row.own ? LG.rarities.common : null, ang: (rnd() - 0.5) * 2 * (g.sec || 0) * 0.7, marks: [] };
     }).sort((a, b) => (b.row.pbBefore || 0) - (a.row.pbBefore || 0));
+    // kompakt: je Runde erst alle Gegner auf einmal (nur Anzeige), dann die eigenen Leute mit Animation und Timing
     const seq = [];
     let T = 0;
-    for (let k = 0; k < 3; k++) for (const rn of runners) { const dur = rn.row.own || k === 2 ? 2.6 : 1.1; seq.push({ rn, k, t0: T, dur, mark: rn.att[k] }); T += dur + 0.25; }
-    R = { res, ev, dist, field: true, g, runners, seq, t: -1.2, end: T, shown: false, done: 0, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18, sk: ev.indoor ? 'indoor' : 'track', cv: buildField(dist, ev.indoor) };
+    for (let k = 0; k < 3; k++) {
+      for (const rn of runners.filter(x => !x.row.own)) { seq.push({ rn, k, t0: T, dur: 0.08, quick: true, mark: rn.att[k] }); T += 0.08; }
+      T += 0.6;
+      for (const rn of runners.filter(x => x.row.own)) { seq.push({ rn, k, t0: T, dur: 2.6, mark: res.live ? undefined : rn.row.nm ? null : rn.att[k] }); T += 2.85; }
+    }
+    R = { res, ev, dist, field: true, g, runners, seq, t: -1.2, rnd, end: T, shown: false, done: 0, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18, sk: ev.indoor ? 'indoor' : 'track', cv: buildField(dist, ev.indoor) };
     speed = 1; near = false; confetti = [];
     $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}${res.wx ? ' · ' + LG.weather.types[res.wx].name : ''}${res.night ? ' · Flutlicht' : ''}`;
     $('aname').textContent = `${ev.name} – ${D[dist].name}`;
@@ -512,20 +601,34 @@
     }
     return st;
   }
+  // Weite eines eigenen Versuchs nach Timing: grün = volle Leistung, gelb = 95 %, rot = ungültig
+  function ownMark(rn, q) {
+    if (q === 'red') return null;
+    const best = -rn.row.time || 0;
+    return Math.round(best * (q === 'green' ? 1 : 0.95) * (0.985 + 0.015 * R.rnd()) * 100) / 100;
+  }
+  const TAKE = { h: 0.5, v: 0.5, t: 0.45 };   // Zeitpunkt im Versuch, an dem getimt wird
   function fieldFrame(c, dt) {
-    if (!R.shown) R.t += dt * speed;
+    tmTick(dt);
+    if (!R.shown && !R.paused) R.t += dt * speed;
     const t = R.t, g = R.g;
     // aktueller Versuch
-    let a = R.seq.find(q => t >= q.t0 && t < q.t0 + q.dur + 0.25) || null;
+    let a = R.seq.find(q => !q.quick && t >= q.t0 && t < q.t0 + q.dur + 0.25) || null;
+    if (a && R.live && a.mark === undefined && !R.paused && (t - a.t0) / a.dur >= TAKE[g.t]) {   // Absprung bzw. Abwurf timen
+      R.paused = true; R.t = a.t0 + a.dur * TAKE[g.t];
+      const rn = a.rn;
+      timing((g.t === 't' ? 'Abwurf · ' : 'Absprung · ') + rn.row.name, LG.memberById[rn.row.id].stats.men, q => { a.mark = ownMark(rn, q); if (R) R.paused = false; });
+    }
     while (R.done < R.seq.length && t >= R.seq[R.done].t0 + R.seq[R.done].dur * 0.82) {   // Versuch gelandet: Weite zählt
       const q = R.seq[R.done++], rn = q.rn;
       rn.cur = Math.max(rn.cur, q.mark || 0);
       if (q.mark && g.t === 't') rn.marks.push(attemptState(q, 1).land);
       const lead = Math.max(...R.runners.map(x => x.cur));
-      if (q.mark != null && t - q.t0 - q.dur * 0.82 < 0.5) LG.audio.sfx(rn.row.own || q.mark >= lead ? 'roar' : 'finish');   // nicht beim Überspringen
+      if (q.mark != null && !q.quick && t - q.t0 - q.dur * 0.82 < 0.5) LG.audio.sfx(rn.row.own || q.mark >= lead ? 'roar' : 'finish');   // nicht beim Überspringen
     }
-    if (!R.shown && t > R.end + 1) { R.shown = true; $('anext').hidden = false; }
+    if (!R.shown && t > R.end + 1) { commit(); R.shown = true; $('anext').hidden = false; }
     const u = a ? Math.min(1, (t - a.t0) / a.dur) : 1, sa = a ? attemptState(a, u) : null;
+    const rk = R.seq.find(q => q.quick && t >= q.t0 - 0.05 && t < q.t0 + 1.2);   // Runden-Hinweis
     // Kamera: Athlet:in bzw. fliegendes Gerät
     const z = fieldZ(), hw = vw / 2 / z;
     let fx = sa ? (sa.imp && u >= 0.5 ? sa.imp.x : sa.x) : cx; if (g.t === 'v') fx = Math.max(fx, 270);
@@ -573,10 +676,10 @@
     const W2 = 120, H2 = 58, x = Math.round(vw - W2 - 14), y = Math.round(vh - H2 - 96);
     c.fillStyle = '#1f1d1a'; c.fillRect(x - 3, y - 3, W2 + 6, H2 + 6); c.fillStyle = '#0d0c0b'; c.fillRect(x, y, W2, H2);
     c.textBaseline = 'middle'; c.font = `24px "Jersey 10", monospace`;
-    const shown = a && u >= 0.82, big = !a ? 'ENDE' : shown ? (a.mark == null ? 'X  ungültig' : K.fmt(-a.mark)) : `${a.k + 1}. Versuch`;
+    const shown = a && u >= 0.82, big = !a ? (rk ? `Runde ${rk.k + 1}` : 'ENDE') : shown ? (a.mark == null ? 'X  ungültig' : K.fmt(-a.mark)) : `${a.k + 1}. Versuch`;
     c.fillStyle = shown && a.mark == null ? '#ff6b5a' : '#ffb02e'; c.fillText(big, x + W2 / 2, y + H2 * 0.36);
     c.font = `15px "Jersey 10", monospace`; c.fillStyle = '#7fe07f';
-    c.fillText(a ? (g.t === 'v' && !shown ? `Latte ${K.fmt(-(a.mark || a.rn.cur || -a.rn.row.time * 0.95))}` : `Runde ${a.k + 1} von 3`) : 'alle Versuche', x + W2 / 2, y + H2 * 0.76);
+    c.fillText(!a && rk ? (g.t === 't' ? 'Gegner werfen' : 'Gegner springen') : a ? (g.t === 'v' && !shown ? `Latte ${K.fmt(-(a.mark || a.rn.cur || -a.rn.row.time * 0.95))}` : `Runde ${a.k + 1} von 3`) : 'alle Versuche', x + W2 / 2, y + H2 * 0.76);
     if (R.res.wx) LG.weather.draw(c, vw, vh, dt, R.res.wx);
     for (let i = confetti.length - 1; i >= 0; i--) {
       const q = confetti[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 140 * dt;
@@ -646,8 +749,9 @@
     acv.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = pd(e.touches); }, { passive: true });
     acv.addEventListener('touchmove', e => { if (!R || !R.course || e.touches.length !== 2 || !pinch) return; e.preventDefault(); const d = pd(e.touches); setCz(cz * d / pinch); pinch = d; }, { passive: false });
     acv.addEventListener('touchend', () => { pinch = 0; });
-    $('askip').addEventListener('click', () => { if (R && !R.shown) R.t = R.end + 2.01; });   // auch bei Sprung/Wurf: alle Versuche sofort
-    $('anext').addEventListener('click', () => { if (R) showPodium(); });
+    $('askip').addEventListener('click', () => { if (TM) tmResolve('yellow'); if (R && R.hold) R.hold = false; if (R) R.skipped = true; if (R && !R.shown) R.t = R.end + 2.01; });   // auch bei Sprung/Wurf: alle Versuche sofort
+    $('atime').addEventListener('pointerdown', e => { e.preventDefault(); tmResolve(); });
+    $('anext').addEventListener('click', () => { if (R) { commit(); showPodium(); } });
     $('ares').addEventListener('click', e => {
       const b = e.target.closest('[data-ar]'); if (!b || !R) return;
       if (b.dataset.ar === 'replay') { const res = R.res; A.play(res); }

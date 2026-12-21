@@ -176,7 +176,8 @@
   };
 
   // ---------- Rennen ----------
-  K.simulate = function (st, ev, dist, ids) {
+  // over: Ergebnis der Timing-Spiele je eigener Person, { id: { dP } } (Lauf: Leistungspunkte) oder { id: { mark } } / { id: { nm: true } } (Sprung/Wurf)
+  K.simulate = function (st, ev, dist, ids, over) {
     const r = rngOf([st.comp.seed, 'race', ev.id, dist, ids.join(','), ids.map(id => st.chars[id] + K.rec(st, id).prep).join(',')].join('|'));
     const rows = [];
     for (const id of ids) {
@@ -184,15 +185,18 @@
       let g = gauss(r);
       if (rec.prep === 'regeneration' && g < 0) g *= 0.5;
       const P = K.meanPerf(st, c, ev, dist) + g * sdOf(c.stats.con);
-      rows.push({ own: true, id, name: c.name, club: K.club(st), tactic: K.tactic(c, dist), end: c.stats.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: rec.pb[dist] || null });
+      const o = over && over[id], row = { own: true, id, name: c.name, club: K.club(st), tactic: K.tactic(c, dist), end: c.stats.end, time: Math.round(K.timeOf(dist, P + (o && o.dP || 0)) * 100) / 100, pbBefore: rec.pb[dist] || null };
+      if (o && o.mark) row.time = -Math.round(o.mark * 100) / 100;
+      if (o && o.nm) { row.time = 0; row.nm = true; }   // ohne gültigen Versuch
+      rows.push(row);
     }
     const wp = LG.weather.pen(ev, dist, null);   // Gegner: durchschnittlicher Wetterabzug
     for (const o of K.field(st, ev, dist)) {
       const P = o.P - wp + gauss(r) * sdOf(o.con) + (r() - 0.5);
       rows.push({ own: false, rival: !!o.rival, name: o.name, club: o.club, tactic: o.tactic, end: o.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: o.pb });
     }
-    rows.sort((a, b) => a.time - b.time);
-    rows.forEach((x, i) => { x.place = i + 1; x.gap = Math.round((x.time - rows[0].time) * 100) / 100; x.pb = x.pbBefore ? Math.min(x.pbBefore, x.time) : x.time; x.isPb = !x.pbBefore || x.time < x.pbBefore; });
+    rows.sort((a, b) => (!!a.nm - !!b.nm) || a.time - b.time);
+    rows.forEach((x, i) => { x.place = i + 1; if (x.nm) { x.gap = 0; x.pb = x.pbBefore; x.isPb = false; return; } x.gap = Math.round((x.time - rows[0].time) * 100) / 100; x.pb = x.pbBefore ? Math.min(x.pbBefore, x.time) : x.time; x.isPb = !x.pbBefore || x.time < x.pbBefore; });
     return rows;
   };
 
@@ -241,14 +245,17 @@
     const shoe = pick(order), gold = it.includes('kit');
     return shoe || gold ? Object.assign({}, m, { shirt: gold ? '#e2b23c' : m.shirt, shoes: shoe ? SHOES[shoe] : m.shoes }) : m;
   };
-  K.run = function (st, ev, dist, ids) {
-    ids = [...new Set(ids)];
+  K.canRun = function (st, ev, dist, ids) {
     const other = K.nominatedElsewhere(st, ev, dist);
-    if (!K.canStart(st, ev) || K.isDone(st, ev, dist)) return null;
-    if (!ids.length || ids.length + other.length > ev.slots) return null;
-    if (ids.some(id => !LG.memberById[id] || !K.eligible(st, ev, LG.memberById[id], dist).ok)) return null;
+    if (!ev || !K.canStart(st, ev) || K.isDone(st, ev, dist)) return false;
+    if (!ids.length || ids.length + other.length > ev.slots) return false;
+    return !ids.some(id => !LG.memberById[id] || !K.eligible(st, ev, LG.memberById[id], dist).ok);
+  };
+  K.run = function (st, ev, dist, ids, over) {
+    ids = [...new Set(ids)];
+    if (!K.canRun(st, ev, dist, ids)) return null;
     const wx = ev.indoor ? null : LG.weather.now(), night = !ev.indoor && LG.weather.night();
-    const rows = K.simulate(st, ev, dist, ids), L = LV[ev.lvl], r = rngOf(st.comp.seed + '|reward|' + ev.id + dist);
+    const rows = K.simulate(st, ev, dist, ids, over), L = LV[ev.lvl], r = rngOf(st.comp.seed + '|reward|' + ev.id + dist);
     const res = { key: ev.id + '|' + dist, ev: { id: ev.id, name: ev.name, lvl: ev.lvl, city: ev.city, date: ev.date, champ: ev.champ, indoor: ev.indoor, season: ev.season }, dist, rows, wx, night, pbs: [], quals: [], records: [], trophies: [], cash: 0, meters: 0, xp: 0, prestige: 0 };
     const rate = E.rate(st);
     const rec = st.comp.records;
@@ -259,6 +266,7 @@
       if (row.place <= 3) cr.pods++;
       cr.last.unshift({ name: ev.name, dist, time: row.time, place: row.place, of: rows.length, date: ev.date });
       cr.last.length = Math.min(cr.last.length, 10);
+      if (row.nm) { if (ev.champ) cr.champs.unshift({ name: ev.name, dist, place: row.place, season: ev.season }); res.meters += L.reward.base * 0.05; continue; }   // ohne gültigen Versuch: keine Bestleistung, kaum Belohnung
       const hl = cr.hist[dist] = Array.isArray(cr.hist[dist]) ? cr.hist[dist] : []; hl.push(row.time); if (hl.length > 40) hl.shift();   // Verlauf für die Grafik
       if (ev.champ) { cr.champs.unshift({ name: ev.name, dist, place: row.place, season: ev.season }); cr.champs.length = Math.min(cr.champs.length, 30); }
       if (row.isPb) { res.pbs.push({ id: row.id, name: c.name, time: row.time, old: cr.pb[dist] || null }); cr.pb[dist] = row.time; }

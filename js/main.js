@@ -130,6 +130,8 @@
     const w = s2w(sx, sy);
     const r = A.hitRunner(w.x, w.y, Math.max(7, 24 / cam.z));   // ca. 24 px Fingerradius
     if (r) { sel = { type: 'm', id: r.c.id, follow: true }; UI.open('member', r.c.id); return; }
+    const k = A.hitCoach(w.x, w.y, Math.max(7, 20 / cam.z));
+    if (k) { G.cheer(k.x, k.y); UI.toast(`Trainer:in ${k.name} feuert an!`); return; }
     const b = M.hitBuilding(w.x, w.y);
     if (b) { sel = { type: 'b', id: b.id }; UI.open('building', b.id); return; }
     if (M.onTrackArea(w.x, w.y)) { sel = { type: 'track' }; G.cheer(w.x, w.y); UI.open('track'); return; }

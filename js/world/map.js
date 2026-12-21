@@ -178,6 +178,20 @@
     }
     for (let x = SPR.x0; x < SPR.x1; x++) { put(x, SPR.y0 + 4, L); put(x, SPR.y0 + 5, L); }
     for (let x = SPR.x0; x < SPR.x1; x += 2) put(x, SPR.y1 - 6, L);
+    // Start und Ziel am Westrand: Schilder auf dem Rasen, Ziellinie kariert über die Westgerade
+    const FONT = { S: ['111', '100', '111', '001', '111'], T: ['111', '010', '010', '010', '010'], A: ['010', '101', '111', '101', '101'], R: ['110', '101', '110', '101', '101'], Z: ['111', '001', '010', '100', '111'], I: ['111', '010', '010', '010', '111'], E: ['111', '100', '110', '100', '111'], L: ['100', '100', '100', '100', '111'] };
+    const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const sign = (word, y0, bg) => {
+      bg = hx(bg);
+      const w = word.length * 4 + 3, x0 = SPR.x0 - 2 - w;
+      for (let y = y0 - 1; y < y0 + 10; y++) for (let x = x0 - 1; x < x0 + w + 1; x++) put(x, y, y === y0 + 9 ? P.border : hx('#1f1d1a'));
+      for (let y = y0; y < y0 + 8; y++) for (let x = x0; x < x0 + w; x++) put(x, y, bg);
+      [...word].forEach((ch, i) => FONT[ch].forEach((row, ry) => [...row].forEach((v, rx) => { if (v === '1') put(x0 + 2 + i * 4 + rx, y0 + 2 + ry, [255, 255, 255]); })));
+    };
+    sign('START', 318, '#4f8a3a');
+    for (let x = SPR.x0; x < SPR.x1; x++) { put(x, 330, L); put(x, 331, L); }   // Startlinie Westgerade
+    sign('ZIEL', 646, '#c43c2e');
+    for (let x = SPR.x0; x < SPR.x1; x++) for (let k = 0; k < 2; k++) put(x, 660 + k, ((x + k) & 1) ? [255, 255, 255] : [31, 29, 26]);
     // Anlaufbrett Weitsprung
     vl(330, RUNWAY.y0, RUNWAY.y1, P.white);
     g.putImageData(img, 0, 0);

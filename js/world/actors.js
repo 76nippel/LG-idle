@@ -116,6 +116,14 @@
     A.birds = A.birds.filter(b => b.x < M.W + 20);
   }
 
+  // ---- Trainer:innen am Westrand: feuern an, Sprechblasen ohne Text ----
+  A.coaches = [
+    { name: 'Kurt Ring', x: 159, y: 424, phase: 0, m: { shirt: '#2f3f6b', shorts: '#23252b', hair: '#9a9a9a', skin: '#e3b48a' } },
+    { name: 'Doris Scheck', x: 161, y: 440, phase: 2.2, m: { shirt: '#b8574a', shorts: '#23252b', hair: '#c9a35a', skin: '#e3b48a' } }
+  ].map(k => Object.assign(k, { a: 0, anim: 1, at: SP.atlas(k.m), base: k.y }));
+  A.hitCoach = (x, y, rad = 7) => A.coaches.find(k => Math.hypot(k.x - x, k.base - y) < rad);
+  const shouting = k => Math.sin(A.time * (A.boost > 0 ? 4 : 1.4) + k.phase) > 0.45;
+
   A.init = function (st) { initNpcs(); initKids(); initClouds(); A.sync(st); };
   A.update = function (dt, st) {
     A.time += dt;
@@ -187,6 +195,7 @@
     for (const r of A.runners) list.push([r.y, r]);
     for (const n of A.npcs) list.push([n.y, n]);
     for (const k of A.kids) list.push([k.y, k]);
+    for (const k of A.coaches) { const s = shouting(k); k.y = k.base - (s && Math.sin(A.time * 14 + k.phase) > 0 ? 1 : 0); k.anim = s ? (Math.floor(A.time * 6) & 1 ? 1 : 3) : 1; list.push([k.y, k]); }
     list.sort((p, q) => p[0] - q[0]);
     for (const [, e] of list) {
       if (e.dog) {   // Hund läuft hinterher
@@ -203,6 +212,12 @@
         c.globalAlpha = 1;
       }
       SP.draw(c, e.at, e.x, e.y, e.a, Math.floor(e.anim));
+    }
+    for (const k of A.coaches) if (shouting(k)) {   // kleine Ruf-Sprechblase
+      const x = Math.round(k.x) + 3, y = Math.round(k.base) - 13;
+      c.fillStyle = '#1f1d1a'; c.fillRect(x - 1, y - 1, 8, 6); c.fillRect(x, y + 5, 2, 1);
+      c.fillStyle = '#ffffff'; c.fillRect(x, y, 6, 4); c.fillRect(x + 1, y + 4, 1, 1);
+      c.fillStyle = '#1f1d1a'; c.fillRect(x + 7, y - 2, 1, 1); c.fillRect(x + 8, y + 1, 1, 1); c.fillRect(x + 7, y + 4, 1, 1);   // Ruf-Striche
     }
     for (const f of A.fx) {
       c.globalAlpha = Math.max(0, 1 - f.t / f.life); c.fillStyle = f.col;

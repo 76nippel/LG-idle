@@ -227,7 +227,7 @@
     if (cam.tx !== null) { const k = 1 - Math.pow(0.002, fdt); cam.x += (cam.tx - cam.x) * k; cam.y += (cam.ty - cam.y) * k; if (Math.hypot(cam.tx - cam.x, cam.ty - cam.y) < 0.5) cam.tx = cam.ty = null; clampCam(); }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#2d4a25'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#598737'; ctx.fillRect(0, 0, cv.width, cv.height);
     const k = cam.z * dpr, ox = Math.round(vw / 2 * dpr - cam.x * k), oy = Math.round(vh / 2 * dpr - cam.y * k);
     ctx.setTransform(k, 0, 0, k, ox, oy);
     ctx.imageSmoothingEnabled = false;

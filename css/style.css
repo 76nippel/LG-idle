@@ -7,8 +7,8 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; }
-html, body { margin: 0; height: 100%; min-height: 100lvh; overflow: hidden; background: #2d4a25; color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
-canvas#world { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; touch-action: none; cursor: grab; image-rendering: pixelated; }
+html, body { margin: 0; height: 100%; min-height: 100lvh; overflow: hidden; background: #598737; color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+canvas#world { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; touch-action: none; cursor: grab; image-rendering: pixelated; background-color: #598737; }
 button { font: inherit; color: inherit; }
 
 /* Pixelrahmen mit eckigen „Kerben“ */

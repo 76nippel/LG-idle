@@ -93,10 +93,24 @@ LG.members = [
   C_('f_dorn',      'Felix Dorn',             'rare',  4.5, 6,   5,   6.5, 6.5, 6,   '#8a5530'),
   C_('a_gruber',    'Anton Gruber',           'rare',  4.5, 5.5, 5,   6.5, 6.5, 6,   '#3d7fd6'),
   C_('m_huber',     'Max Huber',              'common', 4,  4.5, 4,   5.5, 6,   5,   '#9a968c'),
-  C_('l_zach',      'Leon Zach',              'common', 4,  4,   5,   5,   6,   5,   '#e0703a')
+  C_('l_zach',      'Leon Zach',              'common', 4,  4,   5,   5,   6,   5,   '#e0703a'),
+  // Superstars der anderen Rubriken (Weltklasse, Werte sind Spielwerte)
+  C_('lyles',       'Noah Lyles',             'superstars', 6,   9.5, 10,  9.5, 9.5, 10,  '#bf0a30'),
+  C_('kthompson',   'Kishane Thompson',       'superstars', 5.5, 9.5, 10,  10,  10,  9.5, '#009b3a'),
+  C_('tebogo',      'Letsile Tebogo',         'superstars', 6,   9.5, 10,  9.5, 10,  10,  '#75aadb'),
+  C_('holloway',    'Grant Holloway',         'superstars', 5.5, 10,  10,  9.5, 9.5, 10,  '#bf0a30'),
+  C_('warholm',     'Karsten Warholm',        'superstars', 7.5, 10,  9.5, 10,  9.5, 10,  '#ba0c2f'),
+  C_('duplantis',   'Mondo Duplantis',        'superstars', 5.5, 10,  10,  10,  10,  10,  '#fecc02'),
+  C_('tentoglou',   'Miltiadis Tentoglou',    'superstars', 5.5, 9.5, 10,  9.5, 9.5, 10,  '#0d5eaf'),
+  C_('hkerr',       'Hamish Kerr',            'superstars', 5.5, 9.5, 9.5, 10,  9.5, 10,  '#1b1b1b'),
+  C_('pichardo',    'Pedro Pichardo',         'superstars', 5.5, 9.5, 9.5, 10,  9.5, 9.5, '#da291c'),
+  C_('crouser',     'Ryan Crouser',           'superstars', 5.5, 10,  9,   10,  9.5, 10,  '#bf0a30'),
+  C_('alekna',      'Mykolas Alekna',         'superstars', 5.5, 9.5, 9.5, 10,  10,  9.5, '#fdb913'),
+  C_('chopra',      'Neeraj Chopra',          'superstars', 5.5, 9.5, 10,  9.5, 9.5, 10,  '#ff9933'),
+  C_('katzberg',    'Ethan Katzberg',         'superstars', 5.5, 9.5, 9.5, 10,  10,  9.5, '#d52b1e')
 ];
 // Hauttöne der Profis (sonst gilt der Standard)
-for (const [id, skin] of [['abdilaahi', '#9a6644'], ['petros', '#8d5a3b'], ['kejelcha', '#7a4a2e'], ['cheptegei', '#6e4228'], ['wanyonyi', '#6e4228'], ['kiplimo', '#6e4228'], ['aregawi', '#7a4a2e'], ['nuguse', '#8d5a3b'], ['ansah', '#7a4a2e'], ['agyekum', '#6e4228'], ['mordi', '#8d5a3b'], ['litabaehre', '#7a4a2e'], ['m_owusu', '#6e4228'], ['hartmann', '#c58b60']]) LG.members.find(m => m.id === id).skin = skin;
+for (const [id, skin] of [['abdilaahi', '#9a6644'], ['petros', '#8d5a3b'], ['kejelcha', '#7a4a2e'], ['cheptegei', '#6e4228'], ['wanyonyi', '#6e4228'], ['kiplimo', '#6e4228'], ['aregawi', '#7a4a2e'], ['nuguse', '#8d5a3b'], ['ansah', '#7a4a2e'], ['agyekum', '#6e4228'], ['mordi', '#8d5a3b'], ['litabaehre', '#7a4a2e'], ['m_owusu', '#6e4228'], ['hartmann', '#c58b60'], ['lyles', '#7a4a2e'], ['kthompson', '#6e4228'], ['tebogo', '#6e4228'], ['holloway', '#7a4a2e'], ['pichardo', '#7a4a2e'], ['chopra', '#c58b60'], ['hkerr', '#f0c9a0']]) LG.members.find(m => m.id === id).skin = skin;
 
 // Distanzen (Philipps Vorgabe): alle 1500 m bis Halbmarathon + Cross, Juri und Eddie bleiben Mittelstrecke
 const ALL_D = ['1500', '3000', '5000', '10k', 'hm', 'cross'], OWN_D = {
@@ -116,7 +130,10 @@ const ALL_D = ['1500', '3000', '5000', '10k', 'hm', 'cross'], OWN_D = {
   j_falk: ['stab'], l_frey: ['hoch'], n_berger: ['drei', 'weit'], t_kessler: ['weit', 'drei'], e_haas: ['stab'], m_lang: ['weit'], f_albrecht: ['hoch'],
   // Wurf
   weber: ['speer'], sosna: ['diskus'], hummel: ['hammer'], maihoefer: ['kugel'],
-  l_eichner: ['kugel', 'diskus'], h_riedl: ['speer'], b_kraft: ['diskus'], f_dorn: ['diskus', 'kugel'], a_gruber: ['hammer'], m_huber: ['kugel'], l_zach: ['speer']
+  l_eichner: ['kugel', 'diskus'], h_riedl: ['speer'], b_kraft: ['diskus'], f_dorn: ['diskus', 'kugel'], a_gruber: ['hammer'], m_huber: ['kugel'], l_zach: ['speer'],
+  lyles: ['100', '200'], kthompson: ['60', '100'], tebogo: ['100', '200'], holloway: ['110h', '60'], warholm: ['400h', '400'],
+  duplantis: ['stab'], tentoglou: ['weit'], hkerr: ['hoch'], pichardo: ['drei'],
+  crouser: ['kugel'], alekna: ['diskus'], chopra: ['speer'], katzberg: ['hammer']
 };
 for (const m of LG.members) m.distances = OWN_D[m.id] || ALL_D;
 LG.members.find(m => m.id === 'paul').aura = '∞';   // Extra-Wert nur zur Anzeige, fließt in keine Rechnung ein

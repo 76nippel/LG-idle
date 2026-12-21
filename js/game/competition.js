@@ -232,7 +232,9 @@
   // Athletenhaus: Stockwerke = alte Häuser West 1–7. Hausstufe = Summe ihrer Ausbaustufen
   K.houseFloors = st => LG.buildings.filter(b => b.kind === 'wing' && st.buildings[b.id] > 0).length;
   K.houseLevel = st => LG.buildings.reduce((a, b) => a + (b.kind === 'wing' ? st.buildings[b.id] || 0 : 0), 0);
-  K.houseSlots = st => (K.houseFloors(st) ? Math.min(9, 2 + K.houseFloors(st)) : 0);
+  K.houseSlots = st => (K.houseFloors(st) ? Math.min(5, 2 + K.houseFloors(st)) : 0);   // Plätze je Rubrik (Lauf, Sprint, Sprung, Wurf)
+  K.houseIn = (st, g) => (st.house || []).filter(id => LG.memberById[id] && LG.groupOf(LG.memberById[id]) === g).length;
+  K.houseFree = (st, id) => K.houseIn(st, LG.groupOf(LG.memberById[id])) < K.houseSlots(st);
   K.inHouse = (st, id) => Array.isArray(st.house) && st.house.includes(id);
   K.houseBonus = st => { const L = K.houseLevel(st); return { rest: Math.max(0.5, 1 - 0.004 * L), train: 1 + Math.min(1.5, 0.008 * L) }; };
   K.club = st => st.clubName || 'LG Region Regensburg';

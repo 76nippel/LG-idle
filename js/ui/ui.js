@@ -24,7 +24,7 @@
   // ---- Wettkampf-Bausteine ----
   const K = LG.comp, D = LG.disciplines, LV = LG.compLevels;
   const evDist = {}, nomSel = {};
-  let tgrp = 'lauf', cgrp = 'lauf';   // gewählte Rubrik im Team- und Wettkampf-Tab
+  let tgrp = 'lauf', cgrp = 'lauf', hgrp = 'lauf';   // gewählte Rubrik im Team- und Wettkampf-Tab
   const grpTabs = (act, cur, cnt) => `<div class="tabs grp">${Object.entries(LG.discGroups).map(([k, G]) => `<button class="btn ${k === cur ? '' : 'alt'}" data-act="${act}" data-id="${k}">${G.name}${cnt ? ` <small>${cnt(k)}</small>` : ''}</button>`).join('')}</div>`;
   const inGrp = (ev, g) => ev.d.some(d => D[d].g === g);   // gewählte Disziplin / Nominierung je Wettkampf (nur Anzeige, nicht gespeichert)
   const badge = ev => `<span class="lv" style="--lc:${LV[ev.lvl].color}">${LV[ev.lvl].short}</span>`;
@@ -171,7 +171,7 @@
       h += `${tgrp === 'lauf' ? `<p class="muted">Mythic: noch keine Charaktere (ab Team-Level ${LG.rarities.mythic.level}, ${F.m(LG.rarities.mythic.unlock)}).</p>` : ''}<h3>Gebäude</h3><ul class="list team">`;
       for (const b of LG.buildings) {
         if (b.kind === 'wing') {   // Athletenhaus nur einmal
-          if (b.id === 'west_1') h += `<li data-act="focus" data-id="west_1" class="${K.houseFloors(s) ? '' : 'locked'}"><span class="hico"></span><div><b>Athletenhaus</b><span>${s.house.length} von ${K.houseSlots(s)} Plätzen belegt</span></div><em>${K.houseFloors(s) ? K.houseFloors(s) + ' Stockwerke' : 'ab Level ' + b.unlock.level}</em></li>`;
+          if (b.id === 'west_1') h += `<li data-act="focus" data-id="west_1" class="${K.houseFloors(s) ? '' : 'locked'}"><span class="hico"></span><div><b>Athletenhaus</b><span>${s.house.length} von ${K.houseSlots(s) * Object.keys(LG.discGroups).length} Plätzen belegt</span></div><em>${K.houseFloors(s) ? K.houseFloors(s) + ' Stockwerke' : 'ab Level ' + b.unlock.level}</em></li>`;
           continue;
         }
         const lvl = s.buildings[b.id] || 0, m = LG.memberOf(b);
@@ -265,13 +265,15 @@
     },
     house() {
       const s = st(), wings = LG.buildings.filter(b => b.kind === 'wing'), floors = K.houseFloors(s), slots = K.houseSlots(s), hb = K.houseBonus(s), mult = E.mult(s);
-      let h = `<p class="lead">Im Athletenhaus wohnen bis zu 9 Läufer:innen. Wer hier wohnt, erholt sich schneller nach Rennen und verbessert sich schneller im Distanztraining. Je weiter das Haus ausgebaut ist, desto stärker.</p>`;
-      h += `<dl class="stats">${row('Stockwerke', `${floors} von ${wings.length}`)}${row('Hausstufe', K.houseLevel(s))}${row('Plätze', `${s.house.length} von ${slots}`)}${row('Erholung', floors ? `−${Math.round((1 - hb.rest) * 100)} % Regenerationszeit` : '–')}${row('Verbesserung', floors ? `+${Math.round((hb.train - 1) * 100)} % schnelleres Distanztraining` : '–')}</dl>`;
+      let h = `<p class="lead">Im Athletenhaus wohnen bis zu 5 Athlet:innen pro Rubrik (Lauf, Sprint & Hürden, Sprung, Wurf). Wer hier wohnt, erholt sich schneller nach Rennen und verbessert sich schneller im Distanztraining. Je weiter das Haus ausgebaut ist, desto stärker.</p>`;
+      h += `<dl class="stats">${row('Stockwerke', `${floors} von ${wings.length}`)}${row('Hausstufe', K.houseLevel(s))}${row('Plätze je Rubrik', slots)}${row('Erholung', floors ? `−${Math.round((1 - hb.rest) * 100)} % Regenerationszeit` : '–')}${row('Verbesserung', floors ? `+${Math.round((hb.train - 1) * 100)} % schnelleres Distanztraining` : '–')}</dl>`;
       if (floors) {
-        h += `<h3>Bewohner:innen</h3><ul class="list noms">`;
-        for (const c of E.team(s)) {
+        h += `<h3>Bewohner:innen</h3>` + grpTabs('hgrp', hgrp, g => K.houseIn(s, g) + '/' + slots) + `<ul class="list noms">`;
+        const tl = E.team(s).filter(c => LG.groupOf(c) === hgrp);
+        if (!tl.length) h += `<li><div><span>Noch niemand aus dieser Rubrik im Team.</span></div></li>`;
+        for (const c of tl) {
           const inH = s.house.includes(c.id), R = LG.rarityOf(c);
-          h += `<li style="--rc:${R.color}" class="${inH ? 'on' : ''}"><canvas data-sp="${esc(c.id)}"></canvas><div><b>${esc(c.name)} <small class="rc">${R.name}</small></b><span>${inH ? 'wohnt im Haus' : 'wohnt woanders'}</span></div>${inH ? btn('Auszug', 'hout', c.id, true, 'alt') : btn('Einziehen', 'hin', c.id, s.house.length < slots)}</li>`;
+          h += `<li style="--rc:${R.color}" class="${inH ? 'on' : ''}"><canvas data-sp="${esc(c.id)}"></canvas><div><b>${esc(c.name)} <small class="rc">${R.name}</small></b><span>${inH ? 'wohnt im Haus' : 'wohnt woanders'}</span></div>${inH ? btn('Auszug', 'hout', c.id, true, 'alt') : btn('Einziehen', 'hin', c.id, K.houseFree(s, c.id))}</li>`;
         }
         h += `</ul>`;
       }
@@ -280,7 +282,7 @@
         const lvl = s.buildings[b.id] || 0, okL = E.level(s) >= b.unlock.level;
         h += `<li class="${lvl ? '' : 'locked'}"><div><b>${esc(b.name.replace('Athletenhaus · ', ''))}${lvl ? ` <small>Stufe ${lvl}</small>` : ''}</b><span>${lvl ? F.rate(E.bRate(b, lvl) * mult) : `ab Team-Level ${b.unlock.level}`}</span></div>${lvl ? btn('Ausbauen<small>' + F.m(E.upCost(b, lvl)) + '</small>', 'up', b.id, s.meters >= E.upCost(b, lvl)) : btn('Bauen<small>' + F.m(b.unlock.cost) + '</small>', 'unlock', b.id, okL && s.meters >= b.unlock.cost)}</li>`;
       }
-      h += `</ul><p class="muted">Jedes Stockwerk bringt Trainingskilometer wie ein Gebäude und einen Platz mehr (bis 9). Jede Ausbaustufe macht Erholung und Verbesserung stärker: bis −50 % Regeneration und +150 % Distanztraining.</p>`;
+      h += `</ul><p class="muted">Jedes Stockwerk bringt Trainingskilometer wie ein Gebäude und einen Platz mehr je Rubrik (bis 5). Jede Ausbaustufe macht Erholung und Verbesserung stärker: bis −50 % Regeneration und +150 % Distanztraining.</p>`;
       return { title: 'Athletenhaus', body: h };
     },
     shop() {
@@ -370,7 +372,7 @@
     else if (act === 'open-m') { g().select({ type: 'm', id, follow: true }); UI.open('member', id); return; }
     else if (act === 'open-b') { g().select({ type: 'b', id }); g().focus(b); UI.open('building', id); return; }
     else if (act === 'focus') { g().select({ type: 'b', id }); g().focus(b); UI.open(b.kind === 'wing' ? 'house' : 'building', id); return; }
-    else if (act === 'hin') { if (s.house.length < K.houseSlots(s) && !s.house.includes(id) && s.chars[id] > 0) { s.house.push(id); LG.store.save(s); } }
+    else if (act === 'hin') { if (LG.memberById[id] && K.houseFree(s, id) && !s.house.includes(id) && s.chars[id] > 0) { s.house.push(id); LG.store.save(s); } }
     else if (act === 'hout') { s.house = s.house.filter(x => x !== id); LG.store.save(s); }
     else if (act === 'save') { UI.toast(LG.store.save(s) ? 'Gespeichert.' : 'Speichern in diesem Browser nicht möglich – nutze den Code.'); }
     else if (act === 'export') {
@@ -410,6 +412,7 @@
     else if (act === 'daily') { g().claimDaily(); UI.modalClose(); return; }
     else if (act === 'ctab') { UI.open('comp', id); return; }
     else if (act === 'tgrp') { tgrp = id; UI.open('team'); return; }
+    else if (act === 'hgrp') { hgrp = id; UI.open('house'); return; }
     else if (act === 'cgrp') { cgrp = id; UI.open('comp', 'cal'); return; }
     else if (act === 'help') { UI.open('help'); return; }
     else if (act === 'club') { UI.modal(`<h2>Vereinsname</h2><p>So heißt dein Verein im Spiel, in Ergebnislisten und Rekorden.</p><input id="clubn" maxlength="30" autocomplete="off" value="${esc(K.club(s))}"><div class="buy">${btn('Speichern', 'doclub', '', true)}${btn('Abbrechen', 'mclose', '', true, 'alt')}</div>`); $('clubn').focus(); return; }

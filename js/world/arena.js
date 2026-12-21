@@ -35,6 +35,89 @@
   };
   const surfOf = (dist, ev) => (ev.indoor ? 'indoor' : D[dist].surf);
 
+  // ---------- Strecke für Straße und Cross: kurvige Runde durch Stadt bzw. Gelände ----------
+  const CW = 800, CH = 560, PW = { road: 24, cross: 20 };
+  const courses = {};
+  function hashStr(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+  function buildCourse(sk, name) {
+    const key = sk + '|' + name; if (courses[key]) return courses[key];
+    const r = LG.map.mulberry(hashStr(key)), n = sk === 'road' ? 8 : 11, ctrl = [];
+    for (let i = 0; i < n; i++) {   // sternförmige Kontrollpunkte -> Runde ohne Überschneidung
+      const t = (i + (r() - 0.5) * 0.35) / n * Math.PI * 2, k = 0.62 + r() * 0.38;
+      ctrl.push([CW / 2 + Math.cos(t) * (CW / 2 - 70) * k, CH / 2 + Math.sin(t) * (CH / 2 - 60) * k]);
+    }
+    const raw = [];
+    for (let i = 0; i < n; i++) {   // Catmull-Rom
+      const [p0, p1, p2, p3] = [ctrl[(i + n - 1) % n], ctrl[i], ctrl[(i + 1) % n], ctrl[(i + 2) % n]];
+      for (let s = 0; s < 40; s++) {
+        const t = s / 40, t2 = t * t, t3 = t2 * t;
+        raw.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
+      }
+    }
+    const pts = [];   // gleichmäßig je 1 Einheit
+    let acc = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const a = raw[i], b = raw[(i + 1) % raw.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      while (acc <= l) { pts.push({ x: a[0] + (b[0] - a[0]) * acc / l, y: a[1] + (b[1] - a[1]) * acc / l, a: ang }); acc += 1; }
+      acc -= l;
+    }
+    const L = pts.length, near = (x, y, d) => { for (let i = 0; i < L; i += 3) if (Math.hypot(pts[i].x - x, pts[i].y - y) < d) return true; return false; };
+    const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+    const c = cv.getContext('2d'), img = c.createImageData(CW, CH), d = img.data;
+    const base = sk === 'road' ? [93, 143, 63] : [79, 127, 53];
+    for (let i = 0; i < CW * CH; i++) { const v = r() < 0.1 ? -9 : r() < 0.05 ? 7 : 0; d[i * 4] = base[0] + v; d[i * 4 + 1] = base[1] + v; d[i * 4 + 2] = base[2] + v; d[i * 4 + 3] = 255; }
+    c.putImageData(img, 0, 0);
+    const stroke = (w, col, dash) => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); c.lineWidth = w; c.strokeStyle = col; c.lineJoin = c.lineCap = 'round'; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); };
+    const side = (off, f) => { for (let i = 0; i < L; i += 2) { const p = pts[i], nx = -Math.sin(p.a), ny = Math.cos(p.a); f(p.x + nx * off, p.y + ny * off, i, p); } };
+    const free = [];   // Plätze neben der Strecke für Häuser/Bäume
+    for (let i = 0; i < 260; i++) { const x = 8 + r() * (CW - 16), y = 8 + r() * (CH - 16); if (!near(x, y, sk === 'road' ? 34 : 24)) free.push([Math.round(x), Math.round(y)]); }
+    if (sk === 'road') {
+      stroke(PW.road + 12, '#b9b1a2'); stroke(PW.road + 2, '#8d877c'); stroke(PW.road, '#5a5c61');
+      for (let i = 0; i < 2500; i++) { const p = pts[Math.floor(r() * L)]; c.fillStyle = r() < 0.5 ? '#4c4e53' : '#66686d'; c.fillRect(Math.round(p.x + (r() - 0.5) * PW.road), Math.round(p.y + (r() - 0.5) * PW.road), 1, 1); }
+      stroke(1, '#f1e9a8', [5, 5]);
+      const roofs = ['#b8574a', '#a04a3a', '#6f6a60', '#8a5a3c', '#5a6f86'], walls = ['#e8dcc4', '#d9cbb0', '#f3ecdf', '#cdb99a'];
+      const houses = [];
+      for (const [x, y] of free) {
+        if (houses.some(([hx, hy, hw, hh]) => x > hx - 8 && x < hx + hw + 8 && y > hy - 8 && y < hy + hh + 8)) continue;
+        if (r() < 0.55) {   // Haus mit Dach
+          const w = 14 + Math.floor(r() * 14), h = 12 + Math.floor(r() * 10);
+          if (near(x + w / 2, y + h / 2, 22 + Math.max(w, h) / 2) || houses.some(([hx, hy, hw, hh]) => x < hx + hw + 4 && x + w + 4 > hx && y < hy + hh + 4 && y + h + 4 > hy)) continue;
+          houses.push([x, y, w, h]);
+          c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + 3, y + 3, w, h);
+          c.fillStyle = walls[Math.floor(r() * 4)]; c.fillRect(x, y, w, h);
+          c.fillStyle = roofs[Math.floor(r() * 5)]; c.fillRect(x, y, w, Math.ceil(h * 0.6));
+          c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x, y + Math.ceil(h * 0.3), w, 1);
+        } else tree(c, x, y, r);
+      }
+    } else {
+      for (let i = 0; i < 5; i++) { const [x, y] = free[Math.floor(r() * free.length)] || [60, 60]; c.fillStyle = 'rgba(40,70,25,.35)'; c.beginPath(); c.ellipse(x, y, 30 + r() * 30, 18 + r() * 18, r() * 3, 0, 7); c.fill(); }   // Hügel
+      const pond = free.find(([x, y]) => !near(x, y, 55));
+      if (pond) { c.fillStyle = '#3f6f8f'; c.beginPath(); c.ellipse(pond[0], pond[1], 26, 15, 0.3, 0, 7); c.fill(); c.fillStyle = '#5b8fb0'; c.fillRect(pond[0] - 10, pond[1] - 4, 8, 1); }
+      stroke(PW.cross + 4, '#5c4128'); stroke(PW.cross, '#7b5c3c');
+      for (let i = 0; i < 3000; i++) { const p = pts[Math.floor(r() * L)]; c.fillStyle = r() < 0.5 ? '#6a4e33' : '#8d6c48'; c.fillRect(Math.round(p.x + (r() - 0.5) * PW.cross), Math.round(p.y + (r() - 0.5) * PW.cross), 1, 1); }
+      for (const off of [-PW.cross / 2 - 4, PW.cross / 2 + 4]) side(off, (x, y, i) => { c.fillStyle = (i >> 2) & 1 ? '#d8372f' : '#f3ecdf'; c.fillRect(Math.round(x), Math.round(y), 1, 1); });
+      for (const [x, y] of free) if (r() < 0.7) tree(c, x, y, r); else if (!near(x, y, 20)) { c.fillStyle = '#d7b35a'; c.fillRect(x, y, 8, 5); c.fillStyle = '#b8933f'; c.fillRect(x, y + 4, 8, 1); }
+    }
+    // Start/Ziel: Schachbrettlinie und Zielbogen quer zur Strecke
+    const f = pts[0], nx = -Math.sin(f.a), ny = Math.cos(f.a), hw = PW[sk] / 2 + 3;
+    for (let k = -hw; k <= hw; k++) for (let j = 0; j < 2; j++) { c.fillStyle = (k + j) & 1 ? '#1f1d1a' : '#ffffff'; c.fillRect(Math.round(f.x + nx * k + Math.cos(f.a) * j), Math.round(f.y + ny * k + Math.sin(f.a) * j), 1, 1); }
+    for (const s of [-1, 1]) { c.fillStyle = '#3a3631'; c.fillRect(Math.round(f.x + nx * (hw + 2) * s) - 1, Math.round(f.y + ny * (hw + 2) * s) - 1, 3, 3); }
+    c.strokeStyle = '#c43c2e'; c.lineWidth = 3; c.beginPath(); c.moveTo(f.x - nx * (hw + 2) - Math.cos(f.a) * 3, f.y - ny * (hw + 2) - Math.sin(f.a) * 3); c.lineTo(f.x + nx * (hw + 2) - Math.cos(f.a) * 3, f.y + ny * (hw + 2) - Math.sin(f.a) * 3); c.stroke();
+    // Zuschauer:innen am Rand, dicht am Ziel
+    const cols = ['#c43c2e', '#2f6fb3', '#e2b23c', '#f3ecdf', '#2f8f5b', '#7d4bb0', '#1f1d1a', '#e0703a'], fans = [];
+    for (const s of [-1, 1]) side(s * (PW[sk] / 2 + (sk === 'road' ? 9 : 7)), (x, y, i) => {
+      const dz = Math.min(i, L - i);
+      if (r() < (dz < 60 ? 0.9 : 0.12)) for (let q = 0; q < (dz < 60 ? 2 : 1); q++) fans.push({ x: Math.round(x + (r() - 0.5) * 3 + -Math.sin(pts[i].a) * s * q * 3), y: Math.round(y + (r() - 0.5) * 3 + Math.cos(pts[i].a) * s * q * 3), c: cols[Math.floor(r() * cols.length)], ph: r() * 6.28, fan: r() < 0.08 });
+    });
+    return (courses[key] = { cv, pts, L, fans });
+  }
+  function tree(c, x, y, r) {
+    const s = 5 + Math.floor(r() * 4);
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.arc(x + 2, y + 2, s, 0, 7); c.fill();
+    c.fillStyle = '#2f5a24'; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill();
+    c.fillStyle = '#3f7a2f'; c.beginPath(); c.arc(x - s / 3, y - s / 3, s / 2, 0, 7); c.fill();
+  }
+
   // ---------- statisches Stadionbild ----------
   const statics = {};
   function buildStatic(sk) {
@@ -120,7 +203,8 @@
 
   A.play = function (res) {
     const ev = res.ev, dist = res.dist, sk = surfOf(dist, ev), m = D[dist].m;
-    buildStatic(sk); buildCrowd(sk);
+    const co = sk === 'road' || sk === 'cross' ? buildCourse(sk, ev.name) : null;
+    if (co) crowd = co.fans; else { buildStatic(sk); buildCrowd(sk); }
     const r = LG.map.mulberry(5);
     const runners = res.rows.map((row, i) => {
       const mem = row.own ? LG.memberById[row.id] : SP.npcMember(LG.map.mulberry(row.name.length * 977 + row.name.charCodeAt(0) * 31 + row.name.charCodeAt(1)));
@@ -128,7 +212,7 @@
       return { row, mem, fin: false, at: SP.atlas(mem), off: (i % LANES) * 0.8, off0: (i % LANES) * 0.8, d: 0, wob: r() * 6, frame: 0, fp: 0, R: row.own ? LG.rarityOf(LG.memberById[row.id]) : null };
     });
     const durReal = 16 + 6 * Math.log2(m / 800);
-    R = { res, ev, dist, sk, m, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18 };
+    R = { res, ev, dist, sk, m, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, course: co, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18 };
     R.startP = FIN / loopLen(laneR(0)) * R.loop - m;   // Start so legen, dass das Ziel auf der Ziellinie liegt
     speed = 1; near = false; confetti = [];
     $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}${res.wx ? ' · ' + LG.weather.types[res.wx].name : ''}${res.night ? ' · Flutlicht' : ''}`;
@@ -136,6 +220,7 @@
     $('ares').hidden = true; $('ares').innerHTML = ''; $('arank').hidden = false; $('anext').hidden = true;
     $('arena').hidden = false; A.open = true;
     setSpeedBtns(); resize();
+    if (co) { const p = posOf(runners[0]); cam = { x: p.x, y: p.y, z: courseZ() }; }
     LG.ui.close(); LG.audio.scene('race');
   };
   A.close = function () {
@@ -146,8 +231,9 @@
   function resize() {
     const c = cv(); dpr = Math.min(window.devicePixelRatio || 1, 3); vw = c.clientWidth || innerWidth; vh = c.clientHeight || innerHeight;
     c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr);
-    rot = vh > vw * 1.1;
+    rot = vh > vw * 1.1 && !(R && R.course);
   }
+  const courseZ = () => Math.max(2, Math.min(vw, vh) / 190) * (near ? 1.8 : 1);
   const baseZ = () => (rot ? Math.min(vw / AH, (vh - 120) / AW) : Math.min(vw / AW, (vh - 70) / AH));
   function l2s(x, y) {
     let u = (x - cam.x) * cam.z, v = (y - cam.y) * cam.z;
@@ -156,6 +242,10 @@
   }
 
   function posOf(rn) {
+    if (R.course) {   // Weg ab Ziel auf der Runde, seitlicher Versatz quer zur Laufrichtung
+      const co = R.course, u = ((((rn.d - R.m) / R.loop) % 1 + 1) % 1) * co.L, i = Math.floor(u), p = co.pts[i % co.L], q = co.pts[(i + 1) % co.L], f = u - i, o = (rn.off - 2) * 3;
+      return { x: p.x + (q.x - p.x) * f - Math.sin(p.a) * o, y: p.y + (q.y - p.y) * f + Math.cos(p.a) * o, a: p.a };
+    }
     const lapP = ((R.startP + rn.d) / R.loop) * loopLen(laneR(rn.off));
     return ovalPos(lapP, laneR(rn.off));
   }
@@ -193,19 +283,22 @@
     // Kamera
     const z0 = baseZ();
     let fx = cx, fy = cy, z = z0;
-    if (near) {
+    if (R.course) {   // Kamera folgt immer: eigene vorderste Läuferin bzw. Spitze
+      const focus = order.find(rn => rn.row.own && rn.d < R.m) || order.find(rn => rn.row.own) || order[0], p = posOf(focus);
+      fx = p.x; fy = p.y; z = courseZ();
+    } else if (near) {
       const focus = order.find(rn => rn.row.own && rn.d < R.m) || order.find(rn => rn.row.own) || order[0], p = posOf(focus);
       fx = p.x; fy = p.y; z = z0 * 2.6;
     }
-    const k = 1 - Math.pow(0.02, dt);
+    const k = 1 - Math.pow(R.course ? 1e-4 : 0.02, dt);
     cam.x += (fx - cam.x) * k; cam.y += (fy - cam.y) * k; cam.z += (z - cam.z) * k;
     // Zeichnen
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = R.sk === 'indoor' ? '#1b1b22' : '#3f5a33'; c.fillRect(0, 0, cv().width, cv().height);
+    c.fillStyle = R.sk === 'indoor' ? '#1b1b22' : R.course ? '#2f5a24' : '#3f5a33'; c.fillRect(0, 0, cv().width, cv().height);
     const o = l2s(0, 0), zz = cam.z * dpr;
     if (rot) c.setTransform(0, zz, -zz, 0, o.x * dpr, o.y * dpr); else c.setTransform(zz, 0, 0, zz, o.x * dpr, o.y * dpr);
     c.imageSmoothingEnabled = false;
-    c.drawImage(statics[R.sk], 0, 0);
+    c.drawImage(R.course ? R.course.cv : statics[R.sk], 0, 0);
     // Publikum
     const lead = order[0], hype = R.shown ? 1 : Math.max(0.15, Math.min(1, (lead.d / R.m - 0.75) * 4));
     const now = performance.now() / 1000;
@@ -225,9 +318,10 @@
     }
     // Licht bei Abendrennen und in der Halle
     if (R.evening || R.sk === 'indoor') {
-      c.fillStyle = 'rgba(14,20,48,.35)'; c.fillRect(0, 0, AW, AH);
+      c.fillStyle = 'rgba(14,20,48,.35)'; c.fillRect(0, 0, R.course ? CW : AW, R.course ? CH : AH);
       c.globalCompositeOperation = 'lighter';
-      for (const [x, y] of [[cx - HL, cy], [cx + HL, cy], [cx, cy - 60], [cx, cy + 60]]) {
+      const lamps = R.course ? R.course.pts.filter((p, i) => i % 90 === 0).map(p => [p.x, p.y]) : [[cx - HL, cy], [cx + HL, cy], [cx, cy - 60], [cx, cy + 60]];
+      for (const [x, y] of lamps) {
         const gr = c.createRadialGradient(x, y, 4, x, y, 120); gr.addColorStop(0, 'rgba(255,236,180,.22)'); gr.addColorStop(1, 'rgba(255,236,180,0)');
         c.fillStyle = gr; c.fillRect(x - 120, y - 120, 240, 240);
       }
@@ -257,7 +351,8 @@
   };
 
   function scoreboard(c, t, lead) {
-    const p = l2s(26, cy), w = Math.max(84, 46 * cam.z * 0.9), h = Math.max(54, 50 * cam.z * 0.62);
+    const w = R.course ? 96 : Math.max(84, 46 * cam.z * 0.9), h = R.course ? 58 : Math.max(54, 50 * cam.z * 0.62);
+    const p = R.course ? { x: vw - w / 2 - 14, y: vh - h / 2 - 90 } : l2s(26, cy);
     if (p.x < -w || p.y < -h || p.x > vw + w || p.y > vh + h) return;
     const x = Math.round(p.x - w / 2), y = Math.round(p.y - h / 2);
     c.fillStyle = '#1f1d1a'; c.fillRect(x - 3, y - 3, w + 6, h + 6);

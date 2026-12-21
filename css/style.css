@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; }
 .bars i { display: block; height: 8px; width: var(--w); background: var(--green); }
 .bars b { font: 17px var(--pix); text-align: right; }
 
-#toasts { position: fixed; top: calc(env(safe-area-inset-top) + 92px); left: 50%; transform: translateX(-50%); display: grid; gap: 12px; justify-items: center; pointer-events: none; width: min(92vw, 420px); }
+#toasts { position: fixed; top: calc(env(safe-area-inset-top) + 92px); left: 50%; transform: translateX(-50%); display: grid; gap: 12px; justify-items: center; pointer-events: none; z-index: 20; width: min(92vw, 420px); }
 .toast { padding: 8px 14px; font: 18px var(--pix); text-align: center; animation: pop .25s ease-out; transition: opacity .4s, transform .4s; }
 .toast.good { background: #fff3c4; }
 .toast.out { opacity: 0; transform: translateY(-8px); }
@@ -304,3 +304,4 @@ body:has(#panel:not([hidden])) #toasts { top: auto; bottom: calc(env(safe-area-i
 .pbc figcaption { font: 17px var(--pix); display: flex; justify-content: space-between; }
 .pbc svg { width: 100%; height: auto; display: block; }
 .hico { width: 30px; height: 26px; flex: none; background: linear-gradient(90deg, #c96a5a 50%, #b8574a 50%); box-shadow: var(--frame); }
+body:has(#modal:not([hidden])) #toasts { top: calc(env(safe-area-inset-top) + 16px); bottom: auto; }

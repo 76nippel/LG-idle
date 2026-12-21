@@ -241,7 +241,10 @@
   LG.self = {
     LOOK, SELF_D,
     parseTime(t) {   // "17:30" oder "1:02:30" oder "4:15,3"
-      const p = String(t || '').trim().replace(',', '.').split(':').map(Number);
+      let x = String(t || '').trim().replace(/\s+/g, ':');
+      // iPhone-Zahlenfeld hat kein ":" – ohne Doppelpunkt gelten , und . als Trenner ("17,45" = 17:45)
+      x = x.includes(':') ? x.replace(',', '.') : /^\d{3,6}$/.test(x) ? x.replace(/(\d{1,2})(?=(\d{2})+$)/g, '$1:') : x.replace(/[.,]/g, ':');
+      const p = x.split(':').map(Number);
       if (!p.length || p.some(v => !isFinite(v) || v < 0)) return null;
       const sec = p.reduce((a, v) => a * 60 + v, 0);
       return sec > 60 && sec < 36000 ? sec : null;

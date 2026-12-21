@@ -68,7 +68,7 @@
     const L = LG.self.LOOK, sw = (k) => `<div class="swatches">${L[k].map(v => `<button class="sw${selfDraft[k] === v ? ' on' : ''}" style="background:${v}" data-act="selfpick" data-id="${k}|${v}" aria-label="${v}"></button>`).join('')}</div>`;
     UI.modal(`<h2>Erstelle dich selbst</h2><p>Das geht nur einmal. Danach bist du fest im Team.</p>
       <label class="fl">Dein Name<input id="sname" maxlength="20" autocomplete="off" value="${esc(selfDraft.name)}" placeholder="Name"></label>
-      <label class="fl">Deine Bestzeit (freiwillig)<span class="row2"><select id="sdist">${Object.keys(LG.self.SELF_D).map(d => `<option value="${d}"${selfDraft.dist === d ? ' selected' : ''}>${D[d].name}</option>`).join('')}</select><input id="stime" inputmode="decimal" autocomplete="off" value="${esc(selfDraft.time)}" placeholder="z. B. 17:45"></span></label>
+      <label class="fl">Deine Bestzeit (freiwillig)<span class="row2"><select id="sdist">${Object.keys(LG.self.SELF_D).map(d => `<option value="${d}"${selfDraft.dist === d ? ' selected' : ''}>${D[d].name}</option>`).join('')}</select><input id="stime" inputmode="decimal" autocomplete="off" value="${esc(selfDraft.time)}" placeholder="z. B. 17:45 oder 17,45"></span></label>
       <p class="muted">Die DLV- und BLV-Ergebnisse kann das Spiel nicht selbst abrufen. Trag deine Bestzeit aus der Bestenliste ein, dann werden deine Werte daraus berechnet. Ohne Zeit wird gewürfelt. Höchstens Epic.</p>
       <b>Haut</b>${sw('skin')}<b>Haare</b>${sw('hair')}<b>Trikot</b>${sw('shirt')}
       <div class="buy">${btn('Erstellen (einmalig)', 'selfdo', '', true, 'red')}${btn('Abbrechen', 'mclose', '', true, 'alt')}</div>`);
@@ -407,7 +407,7 @@
     else if (act === 'selfpick') { const [k, v] = id.split('|'); selfDraft[k] = v; selfModal(); return; }
     else if (act === 'selfdo') {
       selfDraft.name = $('sname').value; selfDraft.dist = $('sdist').value; selfDraft.time = $('stime').value;
-      if (selfDraft.time && !LG.self.parseTime(selfDraft.time)) { UI.toast('Zeit bitte als mm:ss, z. B. 17:45.'); return; }
+      if (selfDraft.time && !LG.self.parseTime(selfDraft.time)) { UI.toast('Zeit bitte als Minuten und Sekunden, z. B. 17:45 oder 17,45.'); return; }
       const c = LG.self.create(s, selfDraft); if (!c) { UI.toast('Bitte einen Namen eingeben.'); return; }
       LG.store.save(s); LG.actors.sync(s); UI.modalClose(); UI.refresh(true); UI.reveal(c); return;
     }

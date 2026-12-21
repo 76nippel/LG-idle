@@ -141,18 +141,7 @@
       const n = Math.ceil(r * 8);
       for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = Math.round(cx + r * Math.cos(a) - 0.5), y = Math.round(cy + r * Math.sin(a) - 0.5); if (ok(x, y)) put(x, y, c); }
     };
-    // Fußballfeld
-    const F = FIELD;
-    hl(F.x0, F.x1, F.y0); hl(F.x0, F.x1, F.y1 - 1); vl(F.x0, F.y0, F.y1); vl(F.x1 - 1, F.y0, F.y1); hl(F.x0, F.x1, F.cy);
-    ring(F.cx, F.cy, 36); put(F.cx - 1, F.cy - 1, L); put(F.cx, F.cy - 1, L); put(F.cx - 1, F.cy, L); put(F.cx, F.cy, L);
-    vl(258, 262, 327); vl(415, 262, 327); hl(258, 416, 326);
-    vl(258, 571, 636); vl(415, 571, 636); hl(258, 416, 571);
-    vl(301, 262, 283); vl(372, 262, 283); hl(301, 373, 282);
-    vl(301, 615, 636); vl(372, 615, 636); hl(301, 373, 615);
-    put(336, 306, L); put(337, 306, L); put(336, 592, L); put(337, 592, L);
-    ring(F.cx, 306, 36, (x, y) => y > 326); ring(F.cx, 592, 36, (x, y) => y < 571);
-    ring(F.x0, F.y0, 4, (x, y) => x >= F.x0 && y >= F.y0); ring(F.x1, F.y0, 4, (x, y) => x < F.x1 && y >= F.y0);
-    ring(F.x0, F.y1, 4, (x, y) => x >= F.x0 && y < F.y1); ring(F.x1, F.y1, 4, (x, y) => x < F.x1 && y < F.y1);
+    // Innenraum: Wurffeld statt Fußballfeld (Sektor wird in techDecor gezeichnet)
     // Hartplatz
     const K = COURT;
     hl(K.x0 + 3, K.x1 - 3, K.y0 + 3, P.white); hl(K.x0 + 3, K.x1 - 3, K.y1 - 4, P.white);
@@ -395,7 +384,6 @@
     for (let x = TURF.x0; x < TURF.x1; x += 8) c.fillRect(x, TURF.y1 - 1, 1, 3);
     goal(c, 204, 102, 14, 4); goal(c, 402, 102, 14, 4);
     goal(c, 222, 118, 8, 3); goal(c, 252, 124, 8, 3); goal(c, 450, 128, 8, 3); goal(c, 471, 134, 3, 8);
-    goal(c, 323, 257, 28, 5); goal(c, 323, 636, 28, 5);
     goal(c, 418, 214, 7, 3); goal(c, 440, 222, 3, 7);
     R(c, '#f4f4f0', COURT.x0 + 1, 187, 1, 10); R(c, '#e0782f', COURT.x0 + 2, 190, 3, 3);
     R(c, '#f4f4f0', COURT.x1 - 2, 187, 1, 10); R(c, '#e0782f', COURT.x1 - 5, 190, 3, 3);
@@ -444,17 +432,31 @@
   }
 
   // Technik-Anlagen im Innenraum: Wurfring mit Käfig, Speer-Anlauf, Hochsprungmatte, Hürden auf der Sprintgeraden
-  const TECH = { ring: [236, 246], jav: [288, 334, 246], hj: [424, 236, 16, 14], hurdles: [300, 345, 390, 435, 480, 525] };
+  // ring = Käfig für Diskus/Hammer/Kugel (Wurf nach Süden), jav = Speer-Anlauf von Süden nach Norden [x, y0, y1]
+  const TECH = { ring: [300, 250], jav: [420, 650, 606], hj: [424, 236, 16, 14], hurdles: [300, 345, 390, 435, 480, 525], sec: 0.305 };
   function techDecor(c) {
-    const [rx, ry] = TECH.ring;
+    const [rx, ry] = TECH.ring, A0 = Math.PI / 2, sec = TECH.sec, inside = (x, y) => sd(x, y) < T.rin - 3;
+    // Wurfsektor 34,92° mit Weitenbögen alle 10 m (1 m = 4 px) und Weitentafeln
+    c.fillStyle = 'rgba(255,255,255,.9)';
+    for (const sg of [-1, 1]) for (let k = 8; k < 420; k += 0.5) { const x = rx + Math.cos(A0 + sg * sec) * k, y = ry + Math.sin(A0 + sg * sec) * k; if (!inside(x, y)) break; c.fillRect(Math.round(x), Math.round(y), 1, 1); }
+    for (let m = 10; m <= 90; m += 10) {
+      const rr = m * 4; let last = null;
+      c.fillStyle = m % 50 ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.8)';
+      for (let a = -sec; a <= sec; a += 0.5 / rr) { const x = rx + Math.cos(A0 + a) * rr, y = ry + Math.sin(A0 + a) * rr; if (inside(x, y)) { c.fillRect(Math.round(x), Math.round(y), 1, 1); last = [x, y]; } }
+      if (last && m % 20 === 0) { const bx = Math.round(rx + Math.cos(A0 + sec + 0.04) * rr) + 3, by = Math.round(ry + Math.sin(A0 + sec + 0.04) * rr) - 2; if (inside(bx + 6, by)) { R(c, SHADOW, bx + 1, by + 1, 8, 5); R(c, '#f4f4f0', bx, by, 8, 5); R(c, '#c43c2e', bx, by, 8, 1); } }
+    }
+    // Speerwurf-Sektor (gestrichelt) vom Anlauf im Süden nach Norden
+    const [jx, jy0, jy1] = TECH.jav;
     c.fillStyle = 'rgba(255,255,255,.35)';
-    for (let k = 6; k < 70; k += 3) for (const a of [0.35, 1.25]) c.fillRect(Math.round(rx + Math.cos(a) * k), Math.round(ry + Math.sin(a) * k), 1, 1);   // Sektor
+    for (const sg of [-1, 1]) for (let k = 8; k < 300; k += 3) { const x = jx + Math.cos(-A0 + sg * 0.25) * k, y = jy1 + Math.sin(-A0 + sg * 0.25) * k; if (!inside(x, y)) break; c.fillRect(Math.round(x), Math.round(y), 1, 1); }
+    R(c, '#a85a44', jx - 3, jy1, 6, jy0 - jy1); R(c, '#f4f4f0', jx - 3, jy1, 1, jy0 - jy1); R(c, '#f4f4f0', jx + 2, jy1, 1, jy0 - jy1);
+    c.strokeStyle = '#f4f4f0'; c.lineWidth = 1; c.beginPath(); c.arc(jx, jy1 + 6, 6, -Math.PI / 2 - 0.9, -Math.PI / 2 + 0.9); c.stroke();
+    // Wurfring mit Käfig (offen nach Süden)
     disc(rx, ry, 3, (px, py) => { c.fillStyle = '#9c968a'; c.fillRect(px, py, 1, 1); });
-    c.strokeStyle = '#f4f4f0'; c.lineWidth = 1; c.beginPath(); c.arc(rx, ry, 3.5, 0, 7); c.stroke();
-    c.strokeStyle = 'rgba(30,30,30,.85)'; c.lineWidth = 1.5; c.beginPath(); c.arc(rx, ry, 7, 1.6, 0.1 + Math.PI * 2 - 0.3); c.stroke();   // Käfig, offen nach Südost
-    const [jx0, jx1, jy] = TECH.jav;
-    R(c, '#a85a44', jx0, jy - 3, jx1 - jx0, 6); R(c, '#f4f4f0', jx0, jy - 3, jx1 - jx0, 1); R(c, '#f4f4f0', jx0, jy + 2, jx1 - jx0, 1);
-    c.strokeStyle = '#f4f4f0'; c.beginPath(); c.arc(jx1 - 6, jy, 6, -0.9, 0.9); c.stroke();
+    c.strokeStyle = '#f4f4f0'; c.beginPath(); c.arc(rx, ry, 3.5, 0, 7); c.stroke();
+    R(c, SHADOW, rx - 6, ry - 6, 13, 13);
+    c.strokeStyle = 'rgba(30,30,30,.9)'; c.lineWidth = 1.5; c.beginPath(); c.arc(rx, ry, 7, A0 + 0.75, A0 - 0.75 + Math.PI * 2); c.stroke();
+    R(c, '#3a3631', Math.round(rx + Math.cos(A0 + 0.75) * 7) - 1, Math.round(ry + Math.sin(A0 + 0.75) * 7), 2, 2); R(c, '#3a3631', Math.round(rx + Math.cos(A0 - 0.75) * 7) - 1, Math.round(ry + Math.sin(A0 - 0.75) * 7), 2, 2);
     const [hx, hy, hw, hh] = TECH.hj;
     R(c, SHADOW, hx + 2, hy + 2, hw, hh); R(c, '#1d3f75', hx, hy, hw, hh); R(c, '#2f6fb3', hx + 1, hy + 1, hw - 2, hh - 2); R(c, '#4a8fd6', hx + 1, hy + 1, hw - 2, 1);
     R(c, '#3a3631', hx - 2, hy - 1, 2, 2); R(c, '#3a3631', hx - 2, hy + hh - 1, 2, 2); R(c, '#f2c500', hx - 1, hy, 1, hh);

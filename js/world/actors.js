@@ -58,8 +58,8 @@
     const TE = M.TECH, d = r.disc;
     if (d === 'weit' || d === 'drei') return { start: [M.RUNWAY.x0 + 6, 670], take: [330, 670], land: () => [344 + rnd() * (d === 'drei' ? 30 : 20), 670 + (rnd() - 0.5) * 6], lift: d === 'drei' ? 4 : 5 };
     if (d === 'hoch' || d === 'stab') return { start: [d === 'stab' ? 372 : 400, d === 'stab' ? 243 : 258], take: [420, 243], land: () => [430 + rnd() * 6, 240 + rnd() * 6], lift: d === 'stab' ? 10 : 6 };
-    if (d === 'speer') return { start: [TE.jav[0] + 2, TE.jav[2]], take: [TE.jav[1] - 6, TE.jav[2]], throw: [30, 50] };
-    return { start: [TE.ring[0] - 10, TE.ring[1] + 12], take: TE.ring, spin: true, throw: d === 'kugel' ? [9, 15] : d === 'hammer' ? [38, 58] : [32, 52], heavy: d };
+    if (d === 'speer') return { start: [TE.jav[0], TE.jav[1]], take: [TE.jav[0], TE.jav[2] + 4], throw: [180, 300], dir: -Math.PI / 2, spread: 0.4 };
+    return { start: [TE.ring[0] - 14, TE.ring[1] - 4], take: TE.ring, spin: true, throw: d === 'kugel' ? [50, 80] : d === 'hammer' ? [180, 300] : [160, 260], heavy: d, dir: Math.PI / 2, spread: 0.5 };   // 1 m = 4 px
   }
   function moveTo(r, x, y, v, dt) {
     const dx = x - r.x, dy = y - r.y, l = Math.hypot(dx, dy);
@@ -85,8 +85,8 @@
     r.spd = 0;
   }
   function throwShot(r, S) {
-    const [a, b] = S.throw, dist = a + rnd() * (b - a), ang = S.spin ? 0.45 + rnd() * 0.7 : 1.0 + (rnd() - 0.5) * 0.4;
-    A.shots.push({ x0: r.x, y0: r.y, x1: r.x + Math.cos(ang) * dist, y1: r.y + Math.sin(ang) * dist, t: 0, dur: 0.5 + dist / 90, h: S.heavy === 'kugel' ? 4 : 10, kind: r.disc, stay: 2.5 });
+    const [a, b] = S.throw, dist = a + rnd() * (b - a), ang = S.dir + (rnd() - 0.5) * S.spread;
+    A.shots.push({ x0: r.x, y0: r.y, x1: r.x + Math.cos(ang) * dist, y1: r.y + Math.sin(ang) * dist, t: 0, dur: 0.6 + dist / 160, h: S.heavy === 'kugel' ? 5 : 16, kind: r.disc, stay: 2.5 });
   }
 
   // ---- Spaziergänger (teils mit Hund) ----

@@ -400,6 +400,7 @@
     else if (act === 'doredeem') {
       const code = $('rcode').value.trim().toUpperCase();
       let h = 2166136261; for (const ch of code) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+      if ((h >>> 0) === 2011935902) { s.comp.cash += 1e6; LG.store.save(s); UI.modalClose(); UI.refresh(true); UI.toast('1.000.000 € Preisgeld gutgeschrieben!', 'good'); return; }   // Philipps Test-Code für Boxen
       if ((h >>> 0) !== 326412947) { UI.toast('Unbekannter Code.'); return; }   // nur der Hash steht im Code, nicht der Code selbst
       for (const c of LG.members) s.chars[c.id] = Math.max(s.chars[c.id] || 0, 50);
       for (const b2 of LG.buildings) s.buildings[b2.id] = Math.max(s.buildings[b2.id] || 0, 50);

@@ -39,7 +39,7 @@ module.exports = async (req, res) => {
       const pbs = {};
       if (b.pbs && typeof b.pbs === 'object') for (const d of DIST) if (num(b.pbs[d])) pbs[d] = Math.round(num(b.pbs[d]) * 100) / 100;
       const entry = {
-        id, name, t: Date.now(),
+        id, name, t: Date.now(), code: b.code === true,
         km: num(b.km), level: Math.floor(num(b.level)), team: Math.floor(num(b.team)),
         wins: Math.floor(num(b.wins)), pods: Math.floor(num(b.pods)), prestige: Math.floor(num(b.prestige)),
         badges: Math.floor(num(b.badges)), pbs

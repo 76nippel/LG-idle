@@ -16,9 +16,9 @@ LG.goals = [
 // Ausbauten der Laufbahn (global).
 LG.trackUpgrades = [
   { id: 'plan', name: 'Trainingsplan', costBase: 2000, growth: 5, max: 30,
-    desc: '+25 % Trainingsleistung für das ganze Team je Stufe.' },
+    desc: '+10 % Trainingsleistung für das ganze Team je Stufe.' },
   { id: 'flutlicht', name: 'Flutlicht', costBase: 5000, growth: 8, max: 5,
     desc: 'Abends wird weiter trainiert: +4 Stunden Offline-Fortschritt je Stufe. Nachts gehen die Bahnlichter an.' },
   { id: 'fans', name: 'Fanclub', costBase: 150, growth: 2.5, max: 40,
-    desc: 'Anfeuern bringt 2 Sekunden Teamleistung mehr je Stufe.' }
+    desc: 'Anfeuern bringt eine halbe Sekunde Teamleistung mehr je Stufe.' }
 ];

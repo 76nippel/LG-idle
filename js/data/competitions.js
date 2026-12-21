@@ -10,7 +10,7 @@ LG.compConfig = {
   // Vorbereitung Regeneration ×0,6, Intensiv ×1,25, hohe Consistency etwas schneller)
   recoverMin: { '800': 20, '1500': 25, '3000': 35, '5000': 45, '10k': 60, 'hm': 90, 'cross': 60 },
   // Distanztraining: Trainingsstand 1–100 je Distanz. gainPerHour wird auf die gewählten Distanzen aufgeteilt
-  form: { start: 50, gainPerHour: 12, decayPerHour: 0.8, floor: 15, effect: 0.1 }   // effect: Leistung je Punkt über/unter 50
+  form: { start: 50, gainPerHour: 12, decayPerHour: 0.8, floor: 15, effect: 0.04 }   // effect: Leistung je Punkt über/unter 50
 };
 
 // Disziplinen: ref = Referenzzeit (Sekunden) bei P 100, w = Gewichtung der Attribute
@@ -27,13 +27,13 @@ LG.disciplines = {
 // Wettkampfebenen. normF: Norm = Referenzzeit × normF (null = offen). fieldP: Stärke der Gegner.
 // reward: sec = Sekunden Teamleistung als Trainingspunkte für Platz 1, base = feste Trainingspunkte, xp, prestige; drop = Chance auf Ausrüstung bei Podium
 LG.compLevels = {
-  regional: { name: 'Regional',                   short: 'REG', order: 0, normF: null, minTeam: 1,  fieldP: [48, 74], field: 10, slots: 3, color: '#4f8a3a', reward: { sec: 600,  base: 1500,   xp: 800,    prestige: 1 },  drop: 0.05 },
-  bayern:   { name: 'Bayerische Meisterschaften', short: 'BY',  order: 1, normF: 1.32, minTeam: 4,  fieldP: [70, 86], field: 12, slots: 3, color: '#3d7fd6', reward: { sec: 1800, base: 20000,  xp: 8000,   prestige: 5 },  drop: 0.15 },
-  deutsch:  { name: 'Deutsche Meisterschaften',   short: 'DM',  order: 2, normF: 1.15, minTeam: 8,  fieldP: [84, 95], field: 12, slots: 2, color: '#c43c2e', reward: { sec: 5400, base: 3e5,    xp: 1e5,    prestige: 20 }, drop: 0.35 },
-  intl:     { name: 'International',              short: 'INT', order: 3, normF: 1.06, minTeam: 12, fieldP: [94, 103], field: 12, slots: 1, color: '#e2a72a', reward: { sec: 14400, base: 5e6,   xp: 2e6,    prestige: 80 }, drop: 0.7 },
-  em:       { name: 'Europameisterschaften',      short: 'EM',  order: 4, normF: 1.04, minTeam: 16, fieldP: [97, 105], field: 12, slots: 3, color: '#1f4fbf', reward: { sec: 28800, base: 5e8,   xp: 1e8,    prestige: 200 }, drop: 0.8 },
-  wm:       { name: 'Weltmeisterschaften',        short: 'WM',  order: 5, normF: 1.025, minTeam: 22, fieldP: [100, 108], field: 12, slots: 3, color: '#7a1fbf', reward: { sec: 57600, base: 5e10, xp: 1e10,   prestige: 500 }, drop: 0.9 },
-  olympia:  { name: 'Olympische Spiele',          short: 'OS',  order: 6, normF: 1.02, minTeam: 26, fieldP: [102, 110], field: 12, slots: 3, color: '#d4a017', reward: { sec: 86400, base: 5e12, xp: 1e12,   prestige: 1500 }, drop: 1 }
+  regional: { name: 'Regional',                   short: 'REG', order: 0, normF: null, minTeam: 1,  fieldP: [66, 84], field: 10, slots: 3, color: '#4f8a3a', reward: { sec: 300,  base: 1500,   xp: 800,    prestige: 1 },  drop: 0.05 },
+  bayern:   { name: 'Bayerische Meisterschaften', short: 'BY',  order: 1, normF: 1.22, minTeam: 4,  fieldP: [80, 90], field: 12, slots: 3, color: '#3d7fd6', reward: { sec: 900, base: 20000,  xp: 8000,   prestige: 5 },  drop: 0.15 },
+  deutsch:  { name: 'Deutsche Meisterschaften',   short: 'DM',  order: 2, normF: 1.085, minTeam: 8,  fieldP: [88, 96], field: 12, slots: 2, color: '#c43c2e', reward: { sec: 2700, base: 3e5,    xp: 1e5,    prestige: 20 }, drop: 0.35 },
+  intl:     { name: 'International',              short: 'INT', order: 3, normF: 1.055, minTeam: 12, fieldP: [94, 100], field: 12, slots: 1, color: '#e2a72a', reward: { sec: 7200, base: 5e6,   xp: 2e6,    prestige: 80 }, drop: 0.7 },
+  em:       { name: 'Europameisterschaften',      short: 'EM',  order: 4, normF: 1.04, minTeam: 16, fieldP: [96, 101], field: 12, slots: 3, color: '#1f4fbf', reward: { sec: 14400, base: 5e8,   xp: 1e8,    prestige: 200 }, drop: 0.8 },
+  wm:       { name: 'Weltmeisterschaften',        short: 'WM',  order: 5, normF: 1.025, minTeam: 22, fieldP: [98, 102.5], field: 12, slots: 3, color: '#7a1fbf', reward: { sec: 28800, base: 5e10, xp: 1e10,   prestige: 500 }, drop: 0.9 },
+  olympia:  { name: 'Olympische Spiele',          short: 'OS',  order: 6, normF: 1.02, minTeam: 26, fieldP: [99.5, 103], field: 12, slots: 3, color: '#d4a017', reward: { sec: 43200, base: 5e12, xp: 1e12,   prestige: 1500 }, drop: 1 }
 };
 
 // Feste Meisterschaften (einmal pro Saison). every: 2 = nur jede zweite Saison (odd = ungerade Saisons)

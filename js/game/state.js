@@ -3,7 +3,7 @@
   const VERSION = 1;
   function defaults() {
     return {
-      v: VERSION, meters: 500, lifetime: 0, xp: 0,   // 500 Startguthaben = genau eine Common-Freischaltung
+      v: VERSION, ecoV: 2, redeemed: false, meters: 500, lifetime: 0, xp: 0,   // 500 Startguthaben = genau eine Common-Freischaltung
       buildings: { rt_halle: 1 }, chars: {},
       upg: { plan: 0, flutlicht: 0, fans: 0 },
       goals: [], memberMeters: {}, cheers: 0, daily: { last: '', streak: 0, offered: '' },
@@ -30,6 +30,7 @@
     if (num(o.started)) s.started = o.started;
     if (num(o.last)) s.last = Math.min(o.last, Date.now());
     if (o.daily && typeof o.daily === 'object') s.daily = { last: String(o.daily.last || ''), streak: Math.floor(num(o.daily.streak)), offered: String(o.daily.offered || '') };
+    s.ecoV = Math.floor(num(o.ecoV)); s.redeemed = o.redeemed === true;
     s.cnt = o.cnt; s.ach = o.ach; s.tasks = o.tasks; s.board = o.board;   // von LG.extras.ensure geprüft
     s.comp = o.comp;   // Wettkämpfe: wird von LG.comp.ensure geprüft und ergänzt
     return s;

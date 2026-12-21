@@ -4,7 +4,7 @@
   const M = LG.map, E = LG.eco, A = LG.actors, UI = LG.ui, F = LG.fmt;
   const cv = document.getElementById('world'), ctx = cv.getContext('2d');
   const cam = { x: M.T.cx, y: 440, z: 2, tx: null, ty: null };
-  let st, staticCv, dpr = 1, vw = 0, vh = 0, sel = null, lastLogic = Date.now(), lastSave = Date.now(), lastGoal = 0, level = 1, week = -1, offline = 0, dailyT = 0, dailyPending = 0, achT = 0, boardT = 0;
+  let st, staticCv, dpr = 1, vw = 0, vh = 0, sel = null, lastLogic = Date.now(), lastSave = Date.now(), lastGoal = 0, level = 1, week = -1, offline = 0, dailyT = 0, dailyPending = 0, achT = 0, boardT = 0, cheerHeat = 0, cheerT = 0;
   const X = LG.extras, taskSeen = new Set();
   const floats = [];
 
@@ -19,7 +19,9 @@
       cam.tx = x + w / 2; cam.ty = y + h / 2 + (vw < 700 ? vh * 0.26 / cam.z : 0);   // am Handy über dem Infofenster zeigen
     },
     cheer(wx, wy) {
-      const gain = E.cheerGain(st);
+      const now = performance.now();   // Dauertippen lohnt nicht: je schneller, desto weniger pro Tipp
+      cheerHeat = Math.max(0, cheerHeat - (now - cheerT) / 1000) + 1; cheerT = now;
+      const gain = E.cheerGain(st) * Math.min(1, 2 / cheerHeat);
       E.earn(st, gain); st.cheers++; LG.audio.sfx('clap');
       A.boost = LG.config.cheerBoostSec;
       if (wx === undefined) { const r = A.runners[Math.floor(Math.random() * A.runners.length)]; wx = r ? r.x : M.T.cx; wy = r ? r.y : M.T.cy1; }
@@ -56,7 +58,7 @@
         const r = A.runners.find(q => q.c === c), L = st.chars[c.id];
         if (r) floats.push({ x: r.x, y: r.y, t: 0, text: 'Stufe ' + L });
         const hit = LG.config.levelMilestones.filter(ms => before < ms && L >= ms);   // Meilenstein überschritten
-        if (hit.length) { UI.toast(`${c.name} erreicht Stufe ${hit[hit.length - 1]}: Leistung ×${2 ** hit.length}!`, 'good'); if (r) A.burst(c); }
+        if (hit.length) { UI.toast(`${c.name} erreicht Stufe ${hit[hit.length - 1]}: Leistung ×${String(+(LG.config.milestoneFactor ** hit.length).toFixed(2)).replace(".", ",")}!`, 'good'); if (r) A.burst(c); }
       }
       LG.store.save(st); UI.hud(true);
     },
@@ -292,7 +294,8 @@
     cam.z = Math.max(minZ(), vw < 700 ? vw / 350 : Math.min(3, (vh - 140) / 640));   // Handy: ganze Bahnbreite sichtbar
     cam.x = M.T.cx; cam.y = 440; clampCam();
     addEventListener('resize', resize);
-    if (away > 60) grant(away, true); else if (away > 0) E.tick(st, away);
+    if (X.migrated) { X.migrated = false; UI.modal(`<h2>Neues Balancing</h2><p>Das Spiel dauert jetzt viel länger. Dein Spielstand war weit über dem, was mit den neuen Regeln möglich ist, darum startest du neu. Name und Rangliste bleiben.</p><div class="buy"><button class="btn" data-act="mclose">Los geht's</button></div>`); }
+    else if (away > 60) grant(away, true); else if (away > 0) E.tick(st, away);
     const save = () => LG.store.save(st);
     document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
     addEventListener('pagehide', save);

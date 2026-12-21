@@ -10,11 +10,11 @@
     levelFromXp(xp) { let L = 1; while (L < 200 && xp >= E.xpForLevel(L + 1)) L++; return L; },
     level: st => E.levelFromXp(st.xp),
 
-    milestoneMult(lvl) { let m = 1; for (const ms of C.levelMilestones) if (lvl >= ms) m *= 2; return m; },
+    milestoneMult(lvl) { let m = 1; for (const ms of C.levelMilestones) if (lvl >= ms) m *= C.milestoneFactor; return m; },
     nextMilestone: lvl => C.levelMilestones.find(ms => ms > lvl),
     bRate: (b, lvl) => (lvl ? b.base * lvl * E.milestoneMult(lvl) : 0),
     multParts: st => ({
-      plan: 1 + 0.25 * st.upg.plan,
+      plan: 1 + C.planBonus * st.upg.plan,
       team: 1 + C.teamLevelBonus * (E.level(st) - 1),
       goals: 1 + C.goalBonus * st.goals.length,
       prestige: 1 + C.prestigeBonus * (st.comp ? st.comp.prestige : 0)   // Wettkampf-Prestige
@@ -89,7 +89,7 @@
 
     offlineCapSec: st => (C.offlineBaseHours + C.offlineHoursPerLight * st.upg.flutlicht) * 3600,
     // Strength: jede:r im Team macht das Anfeuern stärker
-    cheerGain: st => Math.max(1, E.rate(st) * (3 + 2 * st.upg.fans) * (1 + E.team(st).reduce((a, c) => a + c.stats.str, 0) / 100)),
+    cheerGain: st => Math.max(1, E.rate(st) * (2 + 0.5 * st.upg.fans) * (1 + E.team(st).reduce((a, c) => a + c.stats.str, 0) / 200)),
 
     // Meter gutschreiben und anteilig auf die Läufer:innen verteilen.
     earn(st, m) {

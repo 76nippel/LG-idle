@@ -78,6 +78,7 @@
   const X = LG.extras = {
     TASKS,
     ensure(st) {
+      X.migrate(st);
       const c = st.cnt && typeof st.cnt === 'object' ? st.cnt : {};
       st.cnt = { races: num(c.races), pods: num(c.pods), builds: num(c.builds), trains: num(c.trains), tasks: num(c.tasks), wins: num(c.wins) };
       if (st.comp) {   // Rennen von vor den Zählern mitnehmen
@@ -91,6 +92,20 @@
       const b = st.board && typeof st.board === 'object' ? st.board : {};
       st.board = { id: /^[a-z0-9]{12,32}$/.test(b.id) ? b.id : Array.from({ length: 16 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join(''), name: String(b.name || '').slice(0, 20), sent: num(b.sent) };
       X.rollTasks(st);
+    },
+    // Neues Balancing (v2): Spielstände, die mit dem Freischalt-Code von jemand anderem aufgeblasen wurden, fangen neu an.
+    // Erkennung: über 1 Billiarde Meter gesamt, ohne selbst eingelösten Code (der Code setzt seit v2 st.redeemed).
+    migrate(st) {
+      if (st.ecoV >= 2) return;
+      if (st.lifetime >= 1e15 && !st.redeemed) {
+        const keep = LG.store.defaults();
+        for (const k of ['meters', 'lifetime', 'xp', 'buildings', 'chars', 'upg', 'goals', 'memberMeters', 'cheers']) st[k] = keep[k];
+        st.comp = { epoch: st.comp && st.comp.epoch, seed: st.comp && st.comp.seed };
+        LG.comp.ensure(st);
+        st.ach = []; st.cnt = null; st.tasks = null;
+        X.migrated = true;
+      }
+      st.ecoV = 2;
     },
     rollTasks(st) {
       const today = dayKey();
@@ -197,7 +212,7 @@
     entry(st) {
       const pbs = {};
       for (const c of LG.members) { const r = LG.comp.rec(st, c.id); for (const d in r.pb) if (!pbs[d] || r.pb[d] < pbs[d]) pbs[d] = r.pb[d]; }
-      return { id: st.board.id, name: st.board.name, km: st.lifetime / 1000, level: E.level(st), team: E.team(st).length, wins: st.cnt.wins, pods: st.cnt.pods, prestige: st.comp.prestige, badges: st.ach.length, pbs };
+      return { id: st.board.id, name: st.board.name, code: !!st.redeemed, km: st.lifetime / 1000, level: E.level(st), team: E.team(st).length, wins: st.cnt.wins, pods: st.cnt.pods, prestige: st.comp.prestige, badges: st.ach.length, pbs };
     },
     async send(st) {
       if (!st.board.name) return false;

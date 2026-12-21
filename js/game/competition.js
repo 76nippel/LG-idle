@@ -114,12 +114,13 @@
   K.basePerf = function (st, c, dist) {
     const w = D[dist].w, s = c.stats, lvl = st.chars[c.id] || 1, rec = K.rec(st, c.id);
     const wsum = w.spd * s.spd + w.end * s.end + w.str * s.str + w.men * s.men;
-    return 10 + 7.5 * wsum + Math.log2(lvl) * 2.4 * s.pot / 10 + Math.min(6, rec.rx * 0.15) * s.pot / 10 + K.itemBonus(st, D[dist].surf) + ((rec.form[dist] || CC.form.start) - 50) * CC.form.effect;
+    // Realistische Skala: Verein (Werte bis 8) läuft voll trainiert ca. 3:55–4:10 über 1500 m, Stars ca. 3:31–3:40, Superstars ca. 3:26
+    return 46 + 4.6 * wsum + Math.log2(lvl) * 0.6 * s.pot / 10 + Math.min(2, rec.rx * 0.05) * s.pot / 10 + K.itemBonus(st, D[dist].surf) * 0.5 + ((rec.form[dist] || CC.form.start) - 50) * CC.form.effect;
   };
   K.prepBonus = function (st, c, ev) {
     const rec = K.rec(st, c.id), weeks = K.nowWeek(st) - rec.prepWeek;
-    if (rec.prep === 'intensiv') return weeks <= 2 ? 2 : Math.max(-4, 2 - (weeks - 2) * 1.5);   // Übertraining
-    if (rec.prep === 'spezifisch') return weeks >= 1 && ev.champ ? 1.5 : 0;
+    if (rec.prep === 'intensiv') return weeks <= 2 ? 1.2 : Math.max(-4, 1.2 - (weeks - 2) * 1.5);   // Übertraining
+    if (rec.prep === 'spezifisch') return weeks >= 1 && ev.champ ? 1 : 0;
     if (rec.prep === 'regeneration') return 0.3;
     return 0;
   };
@@ -127,7 +128,7 @@
   K.tactic = c => (c.stats.spd >= c.stats.end ? 'Endspurt' : c.stats.end - c.stats.spd >= 1.5 ? 'Tempo' : 'Gleichmäßig');
   const tacticBonus = (t, s) => (t === 'Tempo' ? (s.end >= 9 ? 0.4 : -0.3) : t === 'Endspurt' ? (s.spd >= 9 ? 0.4 : -0.2) : 0);
   const sdOf = con => 0.5 + (10 - con) * 0.45;   // Consistency: Schwankung von Rennen zu Rennen
-  K.meanPerf = (st, c, ev, dist) => K.basePerf(st, c, dist) + K.prepBonus(st, c, ev) + tacticBonus(K.tactic(c), c.stats) + LV[ev.lvl].order * (c.stats.men - 7.5) * 0.35 - LG.weather.pen(ev, dist, c.stats);
+  K.meanPerf = (st, c, ev, dist) => K.basePerf(st, c, dist) + K.prepBonus(st, c, ev) + tacticBonus(K.tactic(c), c.stats) + LV[ev.lvl].order * (c.stats.men - 7.5) * 0.12 - LG.weather.pen(ev, dist, c.stats);
 
   // Gegnerfeld: fest pro Wettkampf und Disziplin
   const fieldCache = new Map();

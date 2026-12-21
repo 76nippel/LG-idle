@@ -80,6 +80,11 @@
     ensure(st) {
       const c = st.cnt && typeof st.cnt === 'object' ? st.cnt : {};
       st.cnt = { races: num(c.races), pods: num(c.pods), builds: num(c.builds), trains: num(c.trains), tasks: num(c.tasks), wins: num(c.wins) };
+      if (st.comp) {   // Rennen von vor den Zählern mitnehmen
+        let w = 0, p = 0, n = 0;
+        for (const m of LG.members) { const r = LG.comp.rec(st, m.id); w += r.wins; p += r.pods; n += r.starts; }
+        st.cnt.wins = Math.max(st.cnt.wins, w); st.cnt.pods = Math.max(st.cnt.pods, p); st.cnt.races = Math.max(st.cnt.races, Math.min(n, Object.keys(st.comp.done).length));
+      }
       st.ach = Array.isArray(st.ach) ? st.ach.filter(a => typeof a === 'string') : [];
       const t = st.tasks && typeof st.tasks === 'object' ? st.tasks : {};
       st.tasks = { day: String(t.day || ''), list: Array.isArray(t.list) ? t.list.filter(x => x && TASKS.some(d => d.id === x.id)).map(x => ({ id: x.id, n: num(x.n), base: num(x.base), goal: num(x.goal), claimed: !!x.claimed })) : [] };

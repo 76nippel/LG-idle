@@ -215,7 +215,7 @@
     entry(st) {
       const pbs = {};
       for (const c of LG.members) { const r = LG.comp.rec(st, c.id); for (const d in r.pb) if (!pbs[d] || r.pb[d] < pbs[d]) pbs[d] = r.pb[d]; }
-      return { id: st.board.id, name: st.board.name, code: !!st.redeemed, km: st.lifetime / 1000, level: E.level(st), team: E.team(st).length, wins: st.cnt.wins, pods: st.cnt.pods, prestige: st.comp.prestige, badges: st.ach.length, pbs };
+      return { id: st.board.id, name: st.board.name, code: false /* keine Code-Markierung in der Rangliste */, km: st.lifetime / 1000, level: E.level(st), team: E.team(st).length, wins: st.cnt.wins, pods: st.cnt.pods, prestige: st.comp.prestige, badges: st.ach.length, pbs };
     },
     async send(st) {
       if (!st.board.name) return false;

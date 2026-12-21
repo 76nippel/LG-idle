@@ -53,7 +53,7 @@
     if (boardErr) return h + `<p class="muted">${esc(boardErr)}</p>`;
     if (!board) return h + `<p class="muted">Lädt …</p>`;
     const [, val, fmt] = SORTS[boardSort], list = board.slice().sort((a, b) => val(b) - val(a));
-    h += `<ul class="list board">${list.map((p, i) => `<li class="${p.id === s.board.id ? 'me' : ''}"><span class="medal m${Math.min(4, i + 1)}">${i + 1}</span><div><b>${esc(p.name)}${p.code ? ' <small class="muted">(Code)</small>' : ''}</b><span>Lv ${p.level} · ${p.team} im Team · ${p.wins} Siege · ${p.badges} Abzeichen</span></div><em>${fmt(val(p))}${p.id !== s.board.id && p.pbs && Object.keys(p.pbs).length ? `<br>${btn('Duell', 'duel', p.id, true, 'alt sm')}` : ''}</em></li>`).join('') || '<li><div><span>Noch niemand eingetragen.</span></div></li>'}</ul>`;
+    h += `<ul class="list board">${list.map((p, i) => `<li class="${p.id === s.board.id ? 'me' : ''}"><span class="medal m${Math.min(4, i + 1)}">${i + 1}</span><div><b>${esc(p.name)}</b><span>Lv ${p.level} · ${p.team} im Team · ${p.wins} Siege · ${p.badges} Abzeichen</span></div><em>${fmt(val(p))}${p.id !== s.board.id && p.pbs && Object.keys(p.pbs).length ? `<br>${btn('Duell', 'duel', p.id, true, 'alt sm')}` : ''}</em></li>`).join('') || '<li><div><span>Noch niemand eingetragen.</span></div></li>'}</ul>`;
     const ds = Object.keys(D).filter(d => board.some(p => p.pbs && p.pbs[d]));
     if (ds.length) h += `<h3>Beste Zeiten</h3><table class="pbt"><thead><tr><th>Disziplin</th><th>Bestzeit</th><th>von</th></tr></thead><tbody>${ds.map(d => { const b = board.filter(p => p.pbs && p.pbs[d]).sort((a, c) => a.pbs[d] - c.pbs[d])[0]; return `<tr><td>${D[d].name}</td><td>${K.fmt(b.pbs[d])}</td><td>${esc(b.name)}</td></tr>`; }).join('')}</tbody></table>`;
     return h + `<p class="muted">Dein Eintrag wird alle 10 Minuten automatisch aktualisiert, solange das Spiel offen ist.</p>`;
@@ -405,7 +405,7 @@
       for (const u of LG.trackUpgrades) s.upg[u.id] = u.max;
       s.redeemed = true;
       s.goals = LG.goals.map(gl => gl.id);
-      s.xp = Math.max(s.xp, E.xpForLevel(25) + 1); s.meters += 1e15; s.lifetime = Math.max(s.lifetime, 1e15);
+      s.xp = Math.max(s.xp, E.xpForLevel(30) + 1);   // Lv30: über Superstars (28) und Olympia (26) s.meters += 1e15; s.lifetime = Math.max(s.lifetime, 1e15);
       g().replaceState(s); UI.modalClose(); UI.close(); UI.toast('Alles freigeschaltet!', 'good'); return;
     }
     else if (act === 'offx2') { g().doubleOffline(); UI.modalClose(); return; }

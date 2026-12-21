@@ -1,0 +1,121 @@
+// WETTKAMPF-KONFIGURATION: alles hier ist frei anpassbar (Normen, Ebenen, Kalender, Vereine, Namen).
+// Leistungsmodell: Leistungsindex P (0–100). Laufzeit = Referenzzeit × (1 + 0,012 × (100 − P)).
+LG.compConfig = {
+  weekHours: 3,        // 1 Spielwoche = 3 echte Stunden -> eine Saison (52 Wochen) dauert 6,5 Tage
+  firstYear: 2027,     // Kalenderjahr von Saison 1
+  maxOwn: 3,           // höchstens 3 eigene Läufer:innen pro Wettkampf
+  timeK: 0.012,
+  aheadWeeks: 4,       // so viele Wochen im Voraus kann man schon starten (dazu die ganze laufende Saison)
+  // Regeneration nach einem Rennen in echten Minuten (×1,5 bei Meisterschaften, +25 % je höherer Ebene,
+  // Vorbereitung Regeneration ×0,6, Intensiv ×1,25, hohe Consistency etwas schneller)
+  recoverMin: { '800': 20, '1500': 25, '3000': 35, '5000': 45, '10k': 60, 'hm': 90, 'cross': 60 },
+  // Distanztraining: Trainingsstand 1–100 je Distanz. gainPerHour wird auf die gewählten Distanzen aufgeteilt
+  form: { start: 50, gainPerHour: 12, decayPerHour: 0.8, floor: 15, effect: 0.1 }   // effect: Leistung je Punkt über/unter 50
+};
+
+// Disziplinen: ref = Referenzzeit (Sekunden) bei P 100, w = Gewichtung der Attribute
+LG.disciplines = {
+  '800':   { name: '800 m',        m: 800,   ref: 104,  surf: 'track', w: { spd: .45, str: .25, end: .15, men: .15 } },
+  '1500':  { name: '1500 m',       m: 1500,  ref: 212,  surf: 'track', w: { spd: .35, end: .30, str: .20, men: .15 } },
+  '3000':  { name: '3000 m',       m: 3000,  ref: 460,  surf: 'track', w: { spd: .25, end: .45, str: .15, men: .15 } },
+  '5000':  { name: '5000 m',       m: 5000,  ref: 790,  surf: 'track', w: { spd: .15, end: .55, str: .15, men: .15 } },
+  '10k':   { name: '10 km Straße', m: 10000, ref: 1660, surf: 'road',  w: { spd: .12, end: .58, str: .15, men: .15 } },
+  'hm':    { name: 'Halbmarathon', m: 21097, ref: 3650, surf: 'road',  w: { spd: .08, end: .62, str: .15, men: .15 } },
+  'cross': { name: 'Cross 8 km',   m: 8000,  ref: 1410, surf: 'cross', w: { spd: .10, end: .50, str: .25, men: .15 } }
+};
+
+// Wettkampfebenen. normF: Norm = Referenzzeit × normF (null = offen). fieldP: Stärke der Gegner.
+// reward: sec = Sekunden Teamleistung als Trainingspunkte für Platz 1, base = feste Trainingspunkte, xp, prestige; drop = Chance auf Ausrüstung bei Podium
+LG.compLevels = {
+  regional: { name: 'Regional',                   short: 'REG', order: 0, normF: null, minTeam: 1,  fieldP: [48, 74], field: 10, slots: 3, color: '#4f8a3a', reward: { sec: 600,  base: 1500,   xp: 800,    prestige: 1 },  drop: 0.05 },
+  bayern:   { name: 'Bayerische Meisterschaften', short: 'BY',  order: 1, normF: 1.32, minTeam: 4,  fieldP: [70, 86], field: 12, slots: 3, color: '#3d7fd6', reward: { sec: 1800, base: 20000,  xp: 8000,   prestige: 5 },  drop: 0.15 },
+  deutsch:  { name: 'Deutsche Meisterschaften',   short: 'DM',  order: 2, normF: 1.15, minTeam: 8,  fieldP: [84, 95], field: 12, slots: 2, color: '#c43c2e', reward: { sec: 5400, base: 3e5,    xp: 1e5,    prestige: 20 }, drop: 0.35 },
+  intl:     { name: 'International',              short: 'INT', order: 3, normF: 1.06, minTeam: 12, fieldP: [94, 103], field: 12, slots: 1, color: '#e2a72a', reward: { sec: 14400, base: 5e6,   xp: 2e6,    prestige: 80 }, drop: 0.7 }
+};
+
+// Feste Meisterschaften (einmal pro Saison). every: 2 = nur jede zweite Saison (odd = ungerade Saisons)
+LG.compFixed = [
+  { week: 3,  name: 'Bayerische Hallenmeisterschaften',        lvl: 'bayern',   d: ['1500', '3000'], city: 'München', indoor: true, champ: true },
+  { week: 5,  name: 'Oberpfalz-Hallenmeisterschaften',         lvl: 'regional', d: ['1500', '3000'], city: 'Regensburg', indoor: true, champ: true },
+  { week: 7,  name: 'Bayerische Crosslaufmeisterschaften',     lvl: 'bayern',   d: ['cross'], city: 'Ingolstadt', champ: true },
+  { week: 10, name: 'Deutsche Crosslaufmeisterschaften',       lvl: 'deutsch',  d: ['cross'], city: 'Ohrdruf', champ: true },
+  { week: 12, name: 'Internationaler Crosslauf',               lvl: 'intl',     d: ['cross'], city: 'Edinburgh' },
+  { week: 16, name: 'Oberpfalzmeisterschaften',                lvl: 'regional', d: ['800', '1500', '5000'], city: 'Regensburg', champ: true },
+  { week: 20, name: 'Bayerische Meisterschaften 5000 m',       lvl: 'bayern',   d: ['5000'], city: 'Regensburg', champ: true },
+  { week: 23, name: 'Bayerische Meisterschaften 800 m',        lvl: 'bayern',   d: ['800'], city: 'Nürnberg', champ: true },
+  { week: 24, name: 'Bayerische Meisterschaften 1500 m',       lvl: 'bayern',   d: ['1500'], city: 'Nürnberg', champ: true },
+  { week: 26, name: 'Bayerische Meisterschaften 3000 m',       lvl: 'bayern',   d: ['3000'], city: 'Augsburg', champ: true },
+  { week: 28, name: 'Deutsche Jugendmeisterschaften',          lvl: 'deutsch',  d: ['800', '1500', '3000'], city: 'Ulm', champ: true },
+  { week: 30, name: 'Deutsche Meisterschaften',                lvl: 'deutsch',  d: ['800', '1500', '5000'], city: 'Kassel', champ: true },
+  { week: 33, name: 'Europäische Meisterschaften',             lvl: 'intl',     d: ['800', '1500', '5000'], city: 'Lissabon', champ: true, every: 2, odd: true },
+  { week: 33, name: 'Weltmeisterschaften',                     lvl: 'intl',     d: ['800', '1500', '5000'], city: 'Tokio', champ: true, every: 2, odd: false },
+  { week: 38, name: 'Bayerische Halbmarathonmeisterschaften',  lvl: 'bayern',   d: ['hm'], city: 'Regensburg', champ: true },
+  { week: 40, name: 'Deutsche Halbmarathonmeisterschaften',    lvl: 'deutsch',  d: ['hm'], city: 'Hannover', champ: true },
+  { week: 42, name: 'Oberpfalz-Crossmeisterschaften',          lvl: 'regional', d: ['cross'], city: 'Amberg', champ: true },
+  { week: 44, name: 'Bayerische Laufserie – Finale',           lvl: 'regional', d: ['10k'], city: 'Landshut' },
+  { week: 50, name: 'Europäische Crosslaufmeisterschaften',    lvl: 'intl',     d: ['cross'], city: 'Brüssel', champ: true }
+];
+
+// Jahreszeiten (Spielwochen) und wöchentliche Wettkampf-Vorlagen. {city} wird ersetzt. pick = so viele Disziplinen zufällig
+LG.compSeasons = [
+  { name: 'Winter',   from: 1,  to: 8 },
+  { name: 'Frühjahr', from: 9,  to: 21 },
+  { name: 'Sommer',   from: 22, to: 35 },
+  { name: 'Herbst',   from: 36, to: 48 },
+  { name: 'Winter',   from: 49, to: 52 }
+];
+LG.compTemplates = {
+  Winter:   [{ name: 'Crosslauf {city}', d: ['cross'] }, { name: 'Hallenmeeting {city}', d: ['1500', '3000'], indoor: true }, { name: 'Bayerische Laufserie – Winterlauf {city}', d: ['10k'] }],
+  Frühjahr: [{ name: 'Bahnmeeting {city}', d: ['800', '1500', '3000', '5000'], pick: 2 }, { name: 'Stadtlauf {city}', d: ['10k'] }, { name: 'Halbmarathon {city}', d: ['hm'] }, { name: 'Bayerische Laufserie – {city}', d: ['10k'] }],
+  Sommer:   [{ name: 'Abendsportfest {city}', d: ['800', '1500', '5000'], pick: 2 }, { name: 'Bahnmeeting {city}', d: ['800', '1500', '3000', '5000'], pick: 2 }, { name: 'Stadtlauf {city}', d: ['10k'] }],
+  Herbst:   [{ name: 'Stadtlauf {city}', d: ['10k'] }, { name: 'Halbmarathon {city}', d: ['hm'] }, { name: 'Bayerische Laufserie – {city}', d: ['10k'] }, { name: 'Crosslauf {city}', d: ['cross'] }]
+};
+LG.compCities = {
+  regional: ['Regensburg', 'Amberg', 'Weiden', 'Neumarkt', 'Cham', 'Schwandorf', 'Straubing', 'Kelheim', 'Landshut', 'Sulzbach-Rosenberg'],
+  deutsch: ['Mannheim', 'Dessau', 'Pfungstadt', 'Karlsruhe', 'Leverkusen', 'Regensburg'],
+  intl: ['Oslo', 'Rom', 'Paris', 'Zürich', 'Brüssel', 'Monaco', 'Stockholm', 'London']
+};
+
+// Vereine (frei erfunden) und Namen für die Gegner
+LG.compClubs = {
+  regional: ['TSV Naabtal', 'LG Vilstal', 'SV Regental', 'TV Oberpfalzwald', 'LAC Labertal', 'TuS Altmühlgrund', 'LG Bayerwald', 'SC Donautal', 'DJK Juraland', 'SG Schwarzachtal'],
+  bayern: ['LG Isartal', 'TSV Frankenhöhe', 'LAC Alpenvorland', 'LG Mainfranken', 'SV Lechfeld', 'TS Allgäu-Süd', 'LG Inn-Salzach', 'TV Steigerwald'],
+  deutsch: ['LG Elbsandstein', 'SC Rheinufer', 'LAV Nordseeküste', 'TV Ruhrhöhen', 'LG Spreewald', 'SG Schwarzwald', 'LC Teutoburg', 'ASV Harzland', 'LG Moseltal']
+};
+LG.compNames = {
+  GER: { f: ['Lukas', 'Felix', 'Jonas', 'Maximilian', 'Tim', 'Niklas', 'Moritz', 'Jakob', 'Simon', 'Tobias', 'Benedikt', 'Florian', 'Lennart', 'Matthias', 'Vincent', 'Anton', 'Korbinian', 'Quirin', 'Valentin', 'David', 'Fabian', 'Julian', 'Marco', 'Nils', 'Raphael'],
+         l: ['Huber', 'Wagner', 'Schmid', 'Bauer', 'Hofmann', 'Weber', 'Maier', 'Fischer', 'Brunner', 'Lehner', 'Gruber', 'Kellner', 'Wimmer', 'Zeller', 'Reiter', 'Pichler', 'Stadler', 'Eder', 'Hartl', 'Seidl', 'Vogl', 'Kraus', 'Lindner', 'Mayr', 'Ostermeier'] },
+  KEN: { f: ['Daniel', 'Kipchumba', 'Edwin', 'Brian', 'Wilson'], l: ['Kiprono', 'Cheruiyot', 'Mutai', 'Kiplagat', 'Rotich'] },
+  ETH: { f: ['Abebe', 'Haile', 'Yomif', 'Tadesse', 'Selemon'], l: ['Gebre', 'Tesfaye', 'Bekele', 'Alemu', 'Worku'] },
+  GBR: { f: ['Oliver', 'Harry', 'James', 'Callum'], l: ['Wright', 'Hughes', 'Fletcher', 'Moran'] },
+  FRA: { f: ['Hugo', 'Théo', 'Louis', 'Mathis'], l: ['Lefèvre', 'Moreau', 'Girard', 'Roux'] },
+  ESP: { f: ['Pablo', 'Adrián', 'Mario', 'Iker'], l: ['García', 'Navarro', 'Romero', 'Ortega'] },
+  ITA: { f: ['Lorenzo', 'Matteo', 'Davide', 'Pietro'], l: ['Ricci', 'Colombo', 'Greco', 'Marini'] },
+  NOR: { f: ['Sondre', 'Eirik', 'Håkon', 'Magnus'], l: ['Haugen', 'Lunde', 'Bakke', 'Solberg'] },
+  NED: { f: ['Daan', 'Sem', 'Ruben', 'Thijs'], l: ['de Wit', 'Visser', 'Mulder', 'Bos'] },
+  USA: { f: ['Tyler', 'Chase', 'Logan', 'Evan'], l: ['Carter', 'Brooks', 'Hayes', 'Bennett'] },
+  JPN: { f: ['Haruto', 'Ren', 'Sota', 'Yuto'], l: ['Sato', 'Tanaka', 'Kobayashi', 'Yamada'] },
+  UGA: { f: ['Joshua', 'Isaac', 'Moses'], l: ['Okello', 'Kiprotich', 'Musinguzi'] },
+  POL: { f: ['Jakub', 'Kacper', 'Szymon'], l: ['Nowak', 'Kowalski', 'Wójcik'] },
+  SUI: { f: ['Luca', 'Noah', 'Jonas'], l: ['Keller', 'Frei', 'Meier'] },
+  IRL: { f: ['Cian', 'Oisín', 'Seán'], l: ['Murphy', 'Byrne', 'Walsh'] }
+};
+
+// Ausrüstung (Belohnung bei Podiumsplätzen). bonus in Leistungspunkten je Untergrund (all = überall)
+LG.compItems = [
+  { id: 'spikes',  name: 'Carbon-Spikes',          rarity: 'rare',      bonus: { track: 0.8 }, desc: '+0,8 Leistung auf der Bahn' },
+  { id: 'racer',   name: 'Carbon-Straßenschuh',    rarity: 'rare',      bonus: { road: 1.0 },  desc: '+1,0 Leistung auf der Straße' },
+  { id: 'xc',      name: 'Cross-Spikes',           rarity: 'rare',      bonus: { cross: 1.0 }, desc: '+1,0 Leistung im Cross' },
+  { id: 'watch',   name: 'Pulsuhr Pro',            rarity: 'epic',      bonus: { all: 0.5 },   desc: '+0,5 Leistung überall' },
+  { id: 'boots',   name: 'Regenerationsstiefel',   rarity: 'epic',      bonus: { all: 0.6 },   desc: '+0,6 Leistung überall' },
+  { id: 'camp',    name: 'Höhentrainingslager',    rarity: 'legendary', bonus: { all: 1.2 },   desc: '+1,2 Leistung überall' },
+  { id: 'kit',     name: 'Vereinstrikot Gold',     rarity: 'legendary', bonus: { all: 1.0 },   desc: '+1,0 Leistung überall' }
+];
+
+// Wettkampfvorbereitung (gilt je Läufer:in)
+LG.compPrep = {
+  normal: { name: 'Normales Training', desc: 'Kein Bonus, kein Risiko.' },
+  intensiv: { name: 'Intensives Training', desc: '+2 Leistung, aber nach mehr als 2 Spielwochen am Stück droht Übertraining.' },
+  regeneration: { name: 'Regeneration', desc: 'Halbiert die Tagesform-Schwankung nach unten und macht Bestzeiten wahrscheinlicher.' },
+  spezifisch: { name: 'Wettkampfspezifisch', desc: 'Ab der zweiten Woche +1,5 Leistung bei Meisterschaften.' }
+};

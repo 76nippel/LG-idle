@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>LG Region Regensburg – Idle</title>
+<meta name="claude:search" content="Ein Pixel-Art-Idle-Game im Browser: Ein Laufteam trainiert automatisch auf einer roten 400-Meter-Rundbahn mit Fußballfeld, umgeben von Sporthallen, Park und Bäumen in Vogelperspektive. Man sammelt Trainingskilometer, baut Gebäude aus, schaltet neue Läuferinnen und Läufer frei und verfolgt Langzeitziele. Ähnlich wie Aufbau- und Clicker-Spiele, mit Offline-Fortschritt.">
+<meta name="theme-color" content="#2d4a25">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="world" aria-label="Sportgelände von oben"></canvas>
+
+<header id="hud">
+  <div class="card res">
+    <small>LG Region Regensburg</small>
+    <b id="km">0 m</b>
+    <span id="rate">+0 m/s</span>
+  </div>
+  <div class="card team">
+    <small>Team-Level</small>
+    <b id="lvl">1</b>
+    <div class="bar"><i id="xp"></i></div>
+  </div>
+</header>
+
+<nav id="dock">
+  <button id="cheer" class="btn red">Anfeuern</button>
+  <button class="btn dark" data-open="team">Team</button>
+  <button class="btn dark" data-open="comp">Wettkampf</button>
+  <button class="btn dark" data-open="track">Bahn</button>
+  <button class="btn dark" data-open="goals">Ziele</button>
+  <button class="btn dark" data-open="menu">Menü</button>
+</nav>
+
+<aside id="panel" class="card" hidden>
+  <header><h2 id="ptitle"></h2><button id="close" class="x" aria-label="Schließen">×</button></header>
+  <div id="pbody"></div>
+</aside>
+
+<section id="arena" hidden>
+  <canvas id="acv"></canvas>
+  <header id="atop"><div><small id="alvl"></small><b id="aname"></b></div>
+    <div class="actl"><button class="btn alt" data-sp="1">1×</button><button class="btn alt" data-sp="2">2×</button><button class="btn alt" data-sp="4">4×</button><button class="btn alt" id="anear">Nah dran</button><button class="btn dark" id="askip">Ziel</button></div></header>
+  <ol id="arank"></ol>
+  <div id="acount"></div>
+  <div id="ares" class="card" hidden></div>
+</section>
+
+<div id="toasts"></div>
+<div id="modal" hidden><div class="card" id="mbox"></div></div>
+<div id="loading">Sportgelände wird gebaut …</div>
+
+<script src="js/config.js"></script>
+<script src="js/data/members.js"></script>
+<script src="js/data/buildings.js"></script>
+<script src="js/data/progress.js"></script>
+<script src="js/game/format.js"></script>
+<script src="js/game/state.js"></script>
+<script src="js/game/economy.js"></script>
+<script src="js/data/competitions.js"></script>
+<script src="js/game/competition.js"></script>
+<script src="js/world/map.js"></script>
+<script src="js/world/sprites.js"></script>
+<script src="js/world/actors.js"></script>
+<script src="js/world/arena.js"></script>
+<script src="js/ui/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

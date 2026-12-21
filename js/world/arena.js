@@ -1,0 +1,307 @@
+// STADION: eigene Pixel-Arena für Wettkämpfe. Spielt ein vorher berechnetes Rennergebnis animiert ab
+// (Taktik, Ermüdung, Positionskämpfe), danach Ergebnistabelle, Bestzeiten, Rekorde und Belohnungen.
+(function () {
+  'use strict';
+  const K = LG.comp, D = LG.disciplines, LV = LG.compLevels, SP = LG.sprites;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // Grundriss (Querformat; im Hochformat wird um 90° gedreht)
+  const AW = 460, AH = 280, cx = 230, cy = 140, HL = 80, RIN = 60, LANE = 5, LANES = 6, ROUT = RIN + LANE * LANES;
+  const laneR = off => RIN + LANE / 2 + off * LANE;
+  const loopLen = r => 4 * HL + 2 * Math.PI * r;
+  const FIN = 2 * HL;   // Ziellinie: Ende der Zielgeraden (unten)
+
+  // Punkt auf dem Oval: p = Weg ab Beginn der Zielgeraden, gegen den Uhrzeigersinn
+  function ovalPos(p, r) {
+    const L = loopLen(r); p = ((p % L) + L) % L;
+    const S = 2 * HL, C = Math.PI * r;
+    if (p < S) return { x: cx - HL + p, y: cy + r, a: 0 };
+    p -= S; if (p < C) { const t = p / r; return { x: cx + HL + r * Math.sin(t), y: cy + r * Math.cos(t), a: -t }; }
+    p -= C; if (p < S) return { x: cx + HL - p, y: cy - r, a: Math.PI };
+    p -= S; const t = p / r; return { x: cx - HL - r * Math.sin(t), y: cy - r * Math.cos(t), a: Math.PI - t };
+  }
+  // Abstand eines Punkts zum Oval-Mittelstreifen (für das Zeichnen der Flächen)
+  function ovalDist(x, y) {
+    const dx = Math.max(0, Math.abs(x - cx) - HL);
+    return Math.hypot(dx, y - cy);
+  }
+
+  const SURF = {
+    track:  { name: 'Bahn',   track: '#b4553f', dark: '#9a4535', line: '#f3ecdf', infield: ['#5d8f3f', '#548436'], loop: 400 },
+    indoor: { name: 'Halle',  track: '#3f6fae', dark: '#345e95', line: '#f3ecdf', infield: ['#c9a466', '#bf9a5d'], loop: 400 },
+    road:   { name: 'Straße', track: '#5a5c61', dark: '#4c4e53', line: '#f1e9a8', infield: ['#5d8f3f', '#548436'], loop: 1000 },
+    cross:  { name: 'Cross',  track: '#7b5c3c', dark: '#6a4e33', line: '#e7d9b8', infield: ['#4f7f35', '#45722e'], loop: 1000 }
+  };
+  const surfOf = (dist, ev) => (ev.indoor ? 'indoor' : D[dist].surf);
+
+  // ---------- statisches Stadionbild ----------
+  const statics = {};
+  function buildStatic(sk) {
+    if (statics[sk]) return statics[sk];
+    const S = SURF[sk], cv = document.createElement('canvas'); cv.width = AW; cv.height = AH;
+    const c = cv.getContext('2d'), img = c.createImageData(AW, AH), d = img.data, r = LG.map.mulberry(7);
+    const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const put = (x, y, col) => { const i = (y * AW + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; };
+    const tr = hex(S.track), trd = hex(S.dark), inf = S.infield.map(hex), ln = hex(S.line);
+    const outer = sk === 'indoor' ? hex('#2a2a33') : sk === 'cross' ? hex('#4a7a31') : hex('#6f6a60');
+    for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+      const od = ovalDist(x + 0.5, y + 0.5);
+      let col;
+      if (od < RIN) col = inf[Math.floor((x - cx + 400) / 12) & 1];                  // Rasen mit Mähstreifen
+      else if (od < ROUT) {
+        col = r() < 0.12 ? trd : tr;
+        if (sk === 'track' || sk === 'indoor') { const k = (od - RIN) % LANE; if (od - RIN > 0.6 && k < 0.6) col = ln; }   // Bahnlinien
+        if (sk === 'cross' && r() < 0.06) col = hex('#5c4128');
+      } else if (od < ROUT + 3) col = sk === 'cross' ? hex('#3f6a29') : hex('#e9e2d2');   // Bande
+      else col = r() < 0.08 ? outer.map(v => v - 8) : outer;
+      put(x, y, col);
+    }
+    c.putImageData(img, 0, 0);
+    // Tribünen oben und unten
+    for (const [y0, dir] of [[0, 1], [AH - 42, -1]]) {
+      c.fillStyle = sk === 'indoor' ? '#3a3a46' : '#8a8478'; c.fillRect(24, y0, AW - 48, 42);
+      for (let k = 0; k < 9; k++) { c.fillStyle = k % 2 ? '#7a7469' : '#948e82'; c.fillRect(24, y0 + (dir > 0 ? k * 4 + 4 : 38 - k * 4 - 4), AW - 48, 2); }
+      c.fillStyle = '#3a3631'; c.fillRect(24, dir > 0 ? y0 + 40 : y0, AW - 48, 2);
+      c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(24, dir > 0 ? y0 : y0 + 39, AW - 48, 3);   // Dachschatten
+    }
+    // Werbebanden
+    const ads = ['#c43c2e', '#2f6fb3', '#e2b23c', '#2f8f5b'];
+    for (let x = 30, i = 0; x < AW - 40; x += 34, i++) { c.fillStyle = ads[i % 4]; c.fillRect(x, 43, 30, 3); c.fillRect(x, AH - 46, 30, 3); }
+    // Ziellinie (Schachbrett) und Bahnnummern
+    for (let k = 0; k < (ROUT - RIN); k++) { c.fillStyle = k % 2 ? '#1f1d1a' : '#ffffff'; c.fillRect(cx + HL, cy + RIN + k, 1, 1); c.fillStyle = k % 2 ? '#ffffff' : '#1f1d1a'; c.fillRect(cx + HL + 1, cy + RIN + k, 1, 1); }
+    if (sk === 'track' || sk === 'indoor') {
+      const DIG = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111'];
+      for (let l = 0; l < LANES; l++) { const g = DIG[l + 1]; for (let i = 0; i < 15; i++) if (g[i] === '1') { c.fillStyle = '#f3ecdf'; c.fillRect(cx + HL + 4 + (i % 3), cy + RIN + l * LANE + 1 + Math.floor(i / 3) * 0.6, 1, 1); } }
+      c.fillStyle = '#f3ecdf'; c.fillRect(cx - HL, cy + RIN, 1, ROUT - RIN);   // 200-m-Start
+    }
+    if (sk === 'cross') {   // Absperrband und Strohballen
+      for (let t = 0; t < 1; t += 0.008) for (const rr of [RIN - 1, ROUT + 1]) { const p = ovalPos(t * loopLen(rr), rr); c.fillStyle = (Math.round(t * 125) & 1) ? '#d8372f' : '#f3ecdf'; c.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
+      for (const [x, y] of [[cx - 30, cy - 10], [cx + 20, cy + 6], [cx - 5, cy - 30]]) { c.fillStyle = '#d7b35a'; c.fillRect(x, y, 8, 5); c.fillStyle = '#b8933f'; c.fillRect(x, y + 4, 8, 1); }
+    }
+    if (sk === 'road') {   // Mittellinie
+      for (let t = 0; t < loopLen(RIN + 15); t += 8) { const p = ovalPos(t, RIN + 15); c.fillStyle = '#f1e9a8'; c.fillRect(Math.round(p.x), Math.round(p.y), 2, 1); }
+    }
+    // Flutlichtmasten
+    for (const [x, y] of [[14, 52], [AW - 20, 52], [14, AH - 60], [AW - 20, AH - 60]]) {
+      c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x + 2, y + 2, 6, 6);
+      c.fillStyle = '#4a4740'; c.fillRect(x, y, 6, 6); c.fillStyle = '#fff6c8'; c.fillRect(x + 1, y + 1, 4, 2);
+    }
+    // Anzeigetafel-Gehäuse (Inhalt wird jede Frame aufrecht gezeichnet)
+    c.fillStyle = '#3a3631'; c.fillRect(3, cy - 26, 46, 52);
+    statics[sk] = cv;
+    return cv;
+  }
+
+  // Zuschauer:innen (bewegen sich je nach Spannung)
+  let crowd = [];
+  function buildCrowd(sk) {
+    const r = LG.map.mulberry(11), cols = ['#c43c2e', '#2f6fb3', '#e2b23c', '#f3ecdf', '#2f8f5b', '#7d4bb0', '#1f1d1a', '#e0703a'];
+    crowd = [];
+    const full = sk === 'cross' || sk === 'road' ? 0.45 : 0.8;
+    for (const [y0, dir] of [[4, 1], [AH - 40, 1]]) for (let row = 0; row < 8; row++) for (let x = 27; x < AW - 28; x += 3) {
+      if (r() > full) continue;
+      crowd.push({ x: x + (row & 1), y: y0 + row * 4 + (dir > 0 ? 0 : 0), c: cols[Math.floor(r() * cols.length)], ph: r() * 6.28, fan: r() < 0.06 });
+    }
+  }
+
+  // ---------- Rennen abspielen ----------
+  // Lauf-Profile: Anteil der Strecke g(x) nach Anteil der eigenen Laufzeit x (monoton, g(1)=1)
+  function prog(t, row) {
+    const x = Math.max(0, Math.min(1, t / row.time));
+    if (row.tactic === 'Tempo') { const a = row.end >= 8.5 ? 0.04 : 0.1; return (1 + a) * x - a * x * x; }   // schnell los, schwache Ausdauer = stärkerer Einbruch
+    if (row.tactic === 'Endspurt') return 0.94 * x + 0.06 * Math.pow(x, 6);
+    return 0.985 * x + 0.015 * x * x;
+  }
+  let R = null;   // laufendes Rennen
+  const A = LG.arena = { open: false };
+  let vw = 0, vh = 0, dpr = 1, rot = false, cam = { x: cx, y: cy, z: 1 }, near = false, speed = 1, confetti = [], rankT = 0;
+  const cv = () => $('acv');
+
+  A.play = function (res) {
+    const ev = res.ev, dist = res.dist, sk = surfOf(dist, ev), m = D[dist].m;
+    buildStatic(sk); buildCrowd(sk);
+    const r = LG.map.mulberry(5);
+    const runners = res.rows.map((row, i) => {
+      const mem = row.own ? LG.memberById[row.id] : SP.npcMember(LG.map.mulberry(row.name.length * 977 + row.name.charCodeAt(0) * 31 + row.name.charCodeAt(1)));
+      if (!row.own) mem.shirt = clubColor(row.club);
+      return { row, at: SP.atlas(mem), off: (i % LANES) * 0.8, off0: (i % LANES) * 0.8, d: 0, wob: r() * 6, frame: 0, fp: 0, R: row.own ? LG.rarityOf(LG.memberById[row.id]) : null };
+    });
+    const durReal = 16 + 6 * Math.log2(m / 800);
+    R = { res, ev, dist, sk, m, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, evening: ev.time && parseInt(ev.time, 10) >= 18 };
+    R.startP = FIN / loopLen(laneR(0)) * R.loop - m;   // Start so legen, dass das Ziel auf der Ziellinie liegt
+    speed = 1; near = false; confetti = [];
+    $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}`;
+    $('aname').textContent = `${ev.name} – ${D[dist].name}`;
+    $('ares').hidden = true; $('ares').innerHTML = ''; $('arank').hidden = false;
+    $('arena').hidden = false; A.open = true;
+    setSpeedBtns(); resize();
+    LG.ui.close();
+  };
+  A.close = function () {
+    A.open = false; R = null; $('arena').hidden = true;
+  };
+  function clubColor(club) { let h = 0; for (const ch of club) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ['#d9d4c7', '#6c8fb5', '#b8574a', '#e3c35a', '#5d7d58', '#8b6aa8', '#2d3a4f', '#cf7c48', '#3a8fa0', '#a04a6a'][h % 10]; }
+
+  function resize() {
+    const c = cv(); dpr = Math.min(window.devicePixelRatio || 1, 3); vw = innerWidth; vh = innerHeight;
+    c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr);
+    rot = vh > vw * 1.1;
+  }
+  const baseZ = () => (rot ? Math.min(vw / AH, (vh - 120) / AW) : Math.min(vw / AW, (vh - 70) / AH));
+  function l2s(x, y) {
+    let u = (x - cam.x) * cam.z, v = (y - cam.y) * cam.z;
+    if (rot) [u, v] = [-v, u];
+    return { x: vw / 2 + u, y: vh / 2 + v + (rot ? 20 : 18) };
+  }
+
+  function posOf(rn) {
+    const lapP = ((R.startP + rn.d) / R.loop) * loopLen(laneR(rn.off));
+    return ovalPos(lapP, laneR(rn.off));
+  }
+
+  A.frame = function (dt) {
+    if (!R) return;
+    const c = cv().getContext('2d');
+    if (cv().width !== Math.round(innerWidth * dpr) || vw !== innerWidth || vh !== innerHeight) resize();
+    // Uhr
+    if (R.t < 0) R.t += dt;
+    else if (!R.shown) R.t += dt * R.k * speed;
+    if (R.t < 0) { const n = Math.ceil(-R.t); $('acount').textContent = n; $('acount').hidden = false; }
+    else if (R.t < R.k * 0.8) { $('acount').textContent = 'Los!'; $('acount').hidden = false; }
+    else $('acount').hidden = true;
+    const t = Math.max(0, R.t);
+    // Positionen + Ausweichen nach außen
+    for (const rn of R.runners) {
+      const T = rn.row.time, dPrev = rn.d;
+      rn.d = t <= T ? R.m * prog(t, rn.row) : R.m + 14 * (1 - Math.exp(-(t - T) / 4));
+      rn.fp += (rn.d - dPrev) * 1.2;
+    }
+    const order = R.runners.slice().sort((a, b) => b.d - a.d);
+    order.forEach((rn, i) => {
+      let target = rn.d < 100 ? rn.off0 * Math.max(0, 1 - rn.d / 100) : 0;
+      for (let j = 0; j < i; j++) { const o = order[j]; if (o.d - rn.d < 4.5 && Math.abs(o.off - target) < 0.9) target = Math.min(3.5, o.off + 1); }
+      if (rn.d >= R.m) target = Math.min(5, rn.off0 * 0.6 + 1);
+      rn.off += (target - rn.off) * Math.min(1, dt * 2.5);
+    });
+    // Kamera
+    const z0 = baseZ();
+    let fx = cx, fy = cy, z = z0;
+    if (near) {
+      const focus = order.find(rn => rn.row.own && rn.d < R.m) || order.find(rn => rn.row.own) || order[0], p = posOf(focus);
+      fx = p.x; fy = p.y; z = z0 * 2.6;
+    }
+    const k = 1 - Math.pow(0.02, dt);
+    cam.x += (fx - cam.x) * k; cam.y += (fy - cam.y) * k; cam.z += (z - cam.z) * k;
+    // Zeichnen
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = R.sk === 'indoor' ? '#1b1b22' : '#3f5a33'; c.fillRect(0, 0, cv().width, cv().height);
+    const o = l2s(0, 0), zz = cam.z * dpr;
+    if (rot) c.setTransform(0, zz, -zz, 0, o.x * dpr, o.y * dpr); else c.setTransform(zz, 0, 0, zz, o.x * dpr, o.y * dpr);
+    c.imageSmoothingEnabled = false;
+    c.drawImage(statics[R.sk], 0, 0);
+    // Publikum
+    const lead = order[0], hype = R.shown ? 1 : Math.max(0.15, Math.min(1, (lead.d / R.m - 0.75) * 4));
+    const now = performance.now() / 1000;
+    for (const p of crowd) {
+      const jump = Math.sin(now * 9 + p.ph) > 1 - hype * 1.4 ? 1 : 0;
+      c.fillStyle = p.c; c.fillRect(p.x, p.y - jump, 2, 2);
+      c.fillStyle = '#e3b48a'; c.fillRect(p.x, p.y - 1 - jump, 2, 1);
+      if (p.fan && jump) { c.fillStyle = '#4f8a3a'; c.fillRect(p.x + 2, p.y - 4, 3, 2); }
+    }
+    // Läufer:innen (hinten zuerst, eigene obenauf)
+    const drawList = R.runners.slice().sort((a, b) => (a.row.own - b.row.own) || (a.d - b.d));
+    for (const rn of drawList) {
+      const p = posOf(rn);
+      if (rn.R && rn.R.order >= 1) { c.fillStyle = rn.R.glow; c.globalAlpha = 0.55; c.fillRect(Math.round(p.x) - 4, Math.round(p.y) + 3, 8, 2); c.globalAlpha = 1; }
+      SP.draw(c, rn.at, p.x, p.y, p.a, rn.d >= R.m + 13.5 ? 1 : Math.floor(rn.fp) & 3);
+    }
+    // Licht bei Abendrennen und in der Halle
+    if (R.evening || R.sk === 'indoor') {
+      c.fillStyle = 'rgba(14,20,48,.35)'; c.fillRect(0, 0, AW, AH);
+      c.globalCompositeOperation = 'lighter';
+      for (const [x, y] of [[cx - HL, cy], [cx + HL, cy], [cx, cy - 60], [cx, cy + 60]]) {
+        const gr = c.createRadialGradient(x, y, 4, x, y, 120); gr.addColorStop(0, 'rgba(255,236,180,.22)'); gr.addColorStop(1, 'rgba(255,236,180,0)');
+        c.fillStyle = gr; c.fillRect(x - 120, y - 120, 240, 240);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+    // Bildschirm-Ebene: Anzeigetafel, Namensschilder, Konfetti
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    scoreboard(c, t, lead);
+    c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.font = `${Math.max(13, Math.min(18, cam.z * 5))}px "Jersey 10", system-ui, sans-serif`;
+    for (const rn of R.runners) {
+      if (!rn.row.own && !near) continue;
+      const p = posOf(rn), s = l2s(p.x, p.y), label = rn.row.own ? rn.row.name : rn.row.name.split(' ').pop();
+      const w = c.measureText(label).width + 8, y = s.y - cam.z * 6;
+      c.fillStyle = rn.row.own ? rn.R.color : 'rgba(31,29,26,.75)'; c.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 16);
+      c.fillStyle = '#fff'; c.fillText(label, s.x, y - 1);
+    }
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const q = confetti[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 140 * dt;
+      if (q.y > vh + 20) { confetti.splice(i, 1); continue; }
+      c.fillStyle = q.c; c.fillRect(Math.round(q.x), Math.round(q.y), 6, Math.abs(Math.sin(q.t * 8)) * 6 + 2);
+    }
+    // Rangliste
+    if (performance.now() - rankT > 200 && !R.shown) { rankT = performance.now(); rank(order, t); }
+    if (!R.shown && t > R.end + 2) { R.shown = true; showResults(); }
+  };
+
+  function scoreboard(c, t, lead) {
+    const p = l2s(26, cy), w = Math.max(84, 46 * cam.z * 0.9), h = Math.max(54, 50 * cam.z * 0.62);
+    if (p.x < -w || p.y < -h || p.x > vw + w || p.y > vh + h) return;
+    const x = Math.round(p.x - w / 2), y = Math.round(p.y - h / 2);
+    c.fillStyle = '#1f1d1a'; c.fillRect(x - 3, y - 3, w + 6, h + 6);
+    c.fillStyle = '#0d0c0b'; c.fillRect(x, y, w, h);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const lt = Math.min(t, R.res.rows[0].time), clock = K.fmt(lt).replace(/,(\d)\d$/, ',$1');
+    c.font = `${Math.round(h * 0.42)}px "Jersey 10", monospace`; c.fillStyle = '#ffb02e'; c.fillText(clock, x + w / 2, y + h * 0.34);
+    const left = Math.max(0, R.m - lead.d), laps = Math.ceil(left / R.loop - 0.001);
+    c.font = `${Math.round(h * 0.26)}px "Jersey 10", monospace`; c.fillStyle = '#7fe07f';
+    c.fillText(left <= 0 ? 'ZIEL' : laps > 1 ? `noch ${laps} Rd.` : 'letzte Runde', x + w / 2, y + h * 0.75);
+  }
+
+  function rank(order, t) {
+    const lead = order[0], show = order.filter((rn, i) => i < 5 || rn.row.own);
+    $('arank').innerHTML = show.map(rn => {
+      const i = order.indexOf(rn), gap = lead.d - rn.d, fin = rn.d >= R.m;
+      const g = fin ? K.fmt(rn.row.time) : i === 0 ? `${Math.round(Math.min(rn.d, R.m))} m` : `+${(gap / Math.max(1, rn.d / Math.max(t, 1))).toFixed(1).replace('.', ',')} s`;
+      return `<li class="${rn.row.own ? 'own' : ''}"${rn.row.own ? ` style="--rc:${rn.R.color}"` : ''}><b>${i + 1}</b><span>${esc(rn.row.name)}</span><em>${g}</em></li>`;
+    }).join('');
+  }
+
+  function showResults() {
+    const res = R.res, own = res.rows.filter(x => x.own), best = own.reduce((a, b) => (a.place < b.place ? a : b));
+    $('arank').hidden = true;
+    let h = '';
+    if (best.place <= 3) {
+      h += `<div class="cele p${best.place}"><b>${best.place === 1 ? (res.ev.champ ? 'MEISTER:IN!' : 'SIEG!') : best.place === 2 ? 'SILBER!' : 'BRONZE!'}</b><span>${esc(best.name)} · Platz ${best.place}</span></div>`;
+      for (let i = 0; i < (best.place === 1 ? 160 : 90); i++) confetti.push({ x: Math.random() * vw, y: -Math.random() * vh * 0.6, vx: (Math.random() - 0.5) * 80, vy: Math.random() * 60, t: Math.random() * 3, c: ['#e2b23c', '#c43c2e', '#2f6fb3', '#f3ecdf', '#4f8a3a'][i % 5] });
+    }
+    for (const p of res.pbs) h += `<div class="bn pb"><b>NEUE BESTZEIT!</b> ${esc(p.name)} · ${D[res.dist].name} <strong>${K.fmt(p.time)}</strong>${p.old ? `<small>Alte PB ${K.fmt(p.old)} · Verbesserung −${(p.old - p.time).toFixed(2).replace('.', ',')} s</small>` : '<small>Erste Zeit über diese Distanz</small>'}</div>`;
+    for (const q of res.quals) h += `<div class="bn q"><b>NORM GEKNACKT</b> ${esc(q.name)} darf jetzt bei <strong>${LV[q.lvl].name}</strong> über ${D[q.dist].name} starten.</div>`;
+    for (const r of res.records) h += `<div class="bn rec"><b>${esc(r.kind.toUpperCase())}</b> ${esc(r.who)} ${K.fmt(r.t)}${r.old ? ` <small>vorher ${K.fmt(r.old)}</small>` : ''}</div>`;
+    for (const tr of res.trophies) h += `<div class="bn tro"><b>POKAL</b> ${esc(tr.who)}: Platz ${tr.place} · ${esc(tr.name)}</div>`;
+    if (res.item) { const it = LG.compItems.find(i => i.id === res.item); h += `<div class="bn item" style="--rc:${LG.rarities[it.rarity].color}"><b>AUSRÜSTUNG: ${esc(it.name)}</b> ${esc(it.desc)} für das ganze Team</div>`; }
+    h += `<p class="rew">Belohnung: <b>+${LG.fmt.m(res.meters)}</b> · <b>+${LG.fmt.int(res.xp)} XP</b> · <b>+${res.prestige} Prestige</b></p>`;
+    h += `<div class="tbl"><table><thead><tr><th>Pl.</th><th>Name</th><th>Verein</th><th>Zeit</th><th>PB</th><th>Rückst.</th></tr></thead><tbody>`;
+    for (const x of res.rows) h += `<tr class="${x.own ? 'own' : ''}"><td>${x.place}</td><td>${esc(x.name)}</td><td>${esc(x.club)}</td><td>${K.fmt(x.time)}${x.isPb ? ' <i>PB</i>' : ''}</td><td>${K.fmt(x.pb)}</td><td>${x.gap ? '+' + x.gap.toFixed(2).replace('.', ',') : '–'}</td></tr>`;
+    h += `</tbody></table></div><div class="buy"><button class="btn alt" data-ar="replay">Nochmal ansehen</button><button class="btn" data-ar="back">Zurück</button></div>`;
+    $('ares').innerHTML = `<h2>Ergebnis ${esc(D[res.dist].name)}</h2>` + h;
+    $('ares').hidden = false; $('ares').scrollTop = 0;
+  }
+
+  function setSpeedBtns() { document.querySelectorAll('#atop [data-sp]').forEach(b => b.classList.toggle('on', +b.dataset.sp === speed)); $('anear').classList.toggle('on', near); }
+  A.init = function () {
+    document.querySelectorAll('#atop [data-sp]').forEach(b => b.addEventListener('click', () => { speed = +b.dataset.sp; setSpeedBtns(); }));
+    $('anear').addEventListener('click', () => { near = !near; setSpeedBtns(); });
+    $('askip').addEventListener('click', () => { if (R && !R.shown) R.t = R.end + 2.01; });
+    $('ares').addEventListener('click', e => {
+      const b = e.target.closest('[data-ar]'); if (!b || !R) return;
+      if (b.dataset.ar === 'replay') { const res = R.res; A.play(res); }
+      else { const id = R.res.ev.id; A.close(); LG.ui.open('event', id); }
+    });
+    addEventListener('resize', () => { if (A.open) resize(); });
+  };
+})();

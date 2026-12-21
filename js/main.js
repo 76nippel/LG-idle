@@ -4,7 +4,8 @@
   const M = LG.map, E = LG.eco, A = LG.actors, UI = LG.ui, F = LG.fmt;
   const cv = document.getElementById('world'), ctx = cv.getContext('2d');
   const cam = { x: M.T.cx, y: 440, z: 2, tx: null, ty: null };
-  let st, staticCv, dpr = 1, vw = 0, vh = 0, sel = null, lastLogic = Date.now(), lastSave = Date.now(), lastGoal = 0, level = 1, week = -1, offline = 0, dailyT = 0, dailyPending = 0;
+  let st, staticCv, dpr = 1, vw = 0, vh = 0, sel = null, lastLogic = Date.now(), lastSave = Date.now(), lastGoal = 0, level = 1, week = -1, offline = 0, dailyT = 0, dailyPending = 0, achT = 0, boardT = 0;
+  const X = LG.extras, taskSeen = new Set();
   const floats = [];
 
   const G = LG.game = {
@@ -26,6 +27,7 @@
       UI.hud(true);
     },
     onChange(kind, b) {
+      st.cnt.builds++;
       if (kind === 'unlock') {
         A.sync(st);
         UI.toast(`${b.name} freigeschaltet! Hier wohnt ${LG.memberOf(b).name}.`, 'good');
@@ -50,6 +52,7 @@
     onChar(kind, c, before) {
       if (kind === 'unlock') { LG.audio.sfx('fanfare'); A.sync(st); A.burst(c); sel = { type: 'm', id: c.id, follow: true }; UI.reveal(c); }
       else {
+        st.cnt.trains++;
         const r = A.runners.find(q => q.c === c), L = st.chars[c.id];
         if (r) floats.push({ x: r.x, y: r.y, t: 0, text: 'Stufe ' + L });
         const hit = LG.config.levelMilestones.filter(ms => before < ms && L >= ms);   // Meilenstein überschritten
@@ -58,7 +61,7 @@
       LG.store.save(st); UI.hud(true);
     },
     replaceState(ns) {
-      st = ns; LG.comp.ensure(st); level = E.level(st); A.runners = []; A.sync(st);
+      st = ns; LG.comp.ensure(st); LG.extras.ensure(st); achT = 0; level = E.level(st); A.runners = []; A.sync(st);
       staticCv = M.buildStatic(st); LG.store.save(st); UI.hud(true);
     }
   };
@@ -157,7 +160,7 @@
     E.earn(st, gain);
     if (showModal && gain > 0) {
       offline = gain;
-      UI.modal(`<h2>Willkommen zurück!</h2><p>Du warst ${F.dur(sec)} weg. Das Team hat in der Zeit trainiert${sec > cap ? ` (maximal ${F.dur(cap)} – mehr gibt es mit Flutlicht)` : ''}:</p><p class="big">+${F.m(gain)}</p><div class="buy"><button class="btn red" data-act="offx2">Anfeuern: verdoppeln<small>+${F.m(gain)}</small></button><button class="btn alt" data-act="mclose">Weiter</button></div>`);
+      UI.modal(`<h2>Willkommen zurück!</h2><p>Du warst ${F.dur(sec)} weg. Das Team hat in der Zeit trainiert${sec > cap ? ` (maximal ${F.dur(cap)} – mehr gibt es mit Flutlicht)` : ''}:</p><p class="big">+${F.m(gain)}</p><p class="muted">Das sind ${F.int(gain / 400)} Stadionrunden. ${LG.weather.types[LG.weather.now()].name} draußen gerade.${X.tasksReady(st) ? ' Eine Tagesaufgabe wartet auf dich.' : ''}</p><div class="buy"><button class="btn red" data-act="offx2">Anfeuern: verdoppeln<small>+${F.m(gain)}</small></button><button class="btn alt" data-act="mclose">Weiter</button></div>`);
     }
   }
   function logic() {
@@ -178,6 +181,15 @@
       else if (got.length) UI.toast(`${got.length} Ziele erreicht (bis ${got[got.length - 1].name})! Dauerhaft +${got.length * 10} %`, 'good');
     }
     if (now - dailyT > 30e3) { dailyT = now; checkDaily(); }
+    if (now - achT > 1000) {   // Erfolge, Tagesaufgaben, Rangliste
+      const first = !achT; achT = now;
+      X.rollTasks(st);
+      const got = X.checkAch(st);
+      if (got.length && first) { if (got.length > 1) UI.toast(`${got.length} Abzeichen schon verdient – siehe Ziele`, 'good'); else UI.toast(`Abzeichen: ${got[0].name}`, 'good'); }
+      else if (got.length) { LG.audio.sfx('fanfare'); for (const a of got) UI.toast(`Abzeichen: ${a.name}!`, 'good'); }
+      st.tasks.list.forEach((t, i) => { const k = st.tasks.day + i; if (!t.claimed && !taskSeen.has(k) && X.taskProg(st, t) >= 1) { taskSeen.add(k); if (!first) UI.toast(`Tagesaufgabe geschafft: ${X.taskName(t)}. Belohnung unter Ziele abholen.`, 'good'); } });
+      if (st.board.name && now - boardT > 600e3) { boardT = now; LG.board.send(st).catch(() => {}); }
+    }
     const wk = LG.comp.nowWeek(st);
     if (wk !== week) {   // neue Wettkampfwoche
       if (week >= 0) { const evs = LG.comp.events(st, wk), wi = LG.comp.weekInfo(wk); UI.toast(`${wi.week === 1 ? 'Neue Saison ' + wi.season + '! ' : ''}Wettkampfwoche ${wi.week}: ${evs.length} Wettkämpfe`, 'good'); }
@@ -237,8 +249,9 @@
     A.drawSky(ctx);
     drawNight(ctx, nightFactor());
 
-    // Bildschirm-Ebene: Namensschilder und schwebende Zahlen
+    // Bildschirm-Ebene: Wetter, Namensschilder und schwebende Zahlen
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    LG.weather.draw(ctx, vw, vh, fdt);
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     let label = null;
     if (sel && sel.type === 'b') { const b = E.byId[sel.id], [x, y, w] = b.rect; label = { x: x + w / 2, y: y - 4, t: b.name }; }
@@ -268,7 +281,7 @@
   // ---------- Start ----------
   function start(hot) {
     st = LG.store.load() || (hot && hot.save ? LG.store.sanitize(hot.save) : LG.store.defaults());
-    LG.comp.ensure(st);
+    LG.comp.ensure(st); LG.extras.ensure(st);
     level = E.level(st);
     const away = (Date.now() - st.last) / 1000;
     lastLogic = Date.now();

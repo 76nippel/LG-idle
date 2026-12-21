@@ -25,6 +25,9 @@ async function readAll() {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(204).end();
   try {
     if (req.method === 'GET') return res.status(200).json({ players: await readAll() });
     if (req.method === 'POST') {

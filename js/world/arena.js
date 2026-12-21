@@ -128,10 +128,10 @@
       return { row, mem, fin: false, at: SP.atlas(mem), off: (i % LANES) * 0.8, off0: (i % LANES) * 0.8, d: 0, wob: r() * 6, frame: 0, fp: 0, R: row.own ? LG.rarityOf(LG.memberById[row.id]) : null };
     });
     const durReal = 16 + 6 * Math.log2(m / 800);
-    R = { res, ev, dist, sk, m, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, evening: ev.time && parseInt(ev.time, 10) >= 18 };
+    R = { res, ev, dist, sk, m, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18 };
     R.startP = FIN / loopLen(laneR(0)) * R.loop - m;   // Start so legen, dass das Ziel auf der Ziellinie liegt
     speed = 1; near = false; confetti = [];
-    $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}`;
+    $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}${res.wx ? ' · ' + LG.weather.types[res.wx].name : ''}${res.night ? ' · Flutlicht' : ''}`;
     $('aname').textContent = `${ev.name} – ${D[dist].name}`;
     $('ares').hidden = true; $('ares').innerHTML = ''; $('arank').hidden = false; $('anext').hidden = true;
     $('arena').hidden = false; A.open = true;
@@ -245,6 +245,7 @@
       c.fillStyle = rn.row.own ? rn.R.color : 'rgba(31,29,26,.75)'; c.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 16);
       c.fillStyle = '#fff'; c.fillText(label, s.x, y - 1);
     }
+    if (R.res.wx) LG.weather.draw(c, vw, vh, dt, R.res.wx);
     for (let i = confetti.length - 1; i >= 0; i--) {
       const q = confetti[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 140 * dt;
       if (q.y > vh + 20) { confetti.splice(i, 1); continue; }

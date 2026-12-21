@@ -127,7 +127,7 @@
   K.tactic = c => (c.stats.spd >= c.stats.end ? 'Endspurt' : c.stats.end - c.stats.spd >= 1.5 ? 'Tempo' : 'Gleichmäßig');
   const tacticBonus = (t, s) => (t === 'Tempo' ? (s.end >= 9 ? 0.4 : -0.3) : t === 'Endspurt' ? (s.spd >= 9 ? 0.4 : -0.2) : 0);
   const sdOf = con => 0.5 + (10 - con) * 0.45;   // Consistency: Schwankung von Rennen zu Rennen
-  K.meanPerf = (st, c, ev, dist) => K.basePerf(st, c, dist) + K.prepBonus(st, c, ev) + tacticBonus(K.tactic(c), c.stats) + LV[ev.lvl].order * (c.stats.men - 7.5) * 0.35;
+  K.meanPerf = (st, c, ev, dist) => K.basePerf(st, c, dist) + K.prepBonus(st, c, ev) + tacticBonus(K.tactic(c), c.stats) + LV[ev.lvl].order * (c.stats.men - 7.5) * 0.35 - LG.weather.pen(ev, dist, c.stats);
 
   // Gegnerfeld: fest pro Wettkampf und Disziplin
   const fieldCache = new Map();
@@ -149,12 +149,12 @@
   };
   // Geschätzte Chancen (Sieg / Podium) per Monte-Carlo gegen das feste Feld
   K.chances = function (st, ev, dist, c) {
-    const field = K.field(st, ev, dist), m = K.meanPerf(st, c, ev, dist), sd = sdOf(c.stats.con), r = rngOf('mc|' + ev.id + dist + c.id);
+    const field = K.field(st, ev, dist), wp = LG.weather.pen(ev, dist, null), m = K.meanPerf(st, c, ev, dist), sd = sdOf(c.stats.con), r = rngOf('mc|' + ev.id + dist + c.id);
     let win = 0, pod = 0;
     for (let k = 0; k < 300; k++) {
       const me = m + gauss(r) * sd;
       let better = 0;
-      for (const o of field) if (o.P + gauss(r) * sdOf(o.con) > me) better++;
+      for (const o of field) if (o.P - wp + gauss(r) * sdOf(o.con) > me) better++;
       if (!better) win++; if (better < 3) pod++;
     }
     return { win: win / 300, pod: pod / 300 };
@@ -171,8 +171,9 @@
       const P = K.meanPerf(st, c, ev, dist) + g * sdOf(c.stats.con);
       rows.push({ own: true, id, name: c.name, club: 'LG Region Regensburg', tactic: K.tactic(c), end: c.stats.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: rec.pb[dist] || null });
     }
+    const wp = LG.weather.pen(ev, dist, null);   // Gegner: durchschnittlicher Wetterabzug
     for (const o of K.field(st, ev, dist)) {
-      const P = o.P + gauss(r) * sdOf(o.con) + (r() - 0.5);
+      const P = o.P - wp + gauss(r) * sdOf(o.con) + (r() - 0.5);
       rows.push({ own: false, name: o.name, club: o.club, tactic: o.tactic, end: o.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: o.pb });
     }
     rows.sort((a, b) => a.time - b.time);
@@ -195,8 +196,9 @@
     if (!K.canStart(st, ev) || K.isDone(st, ev, dist)) return null;
     if (!ids.length || ids.length + other.length > ev.slots) return null;
     if (ids.some(id => !LG.memberById[id] || !K.eligible(st, ev, LG.memberById[id], dist).ok)) return null;
+    const wx = ev.indoor ? null : LG.weather.now(), night = !ev.indoor && LG.weather.night();
     const rows = K.simulate(st, ev, dist, ids), L = LV[ev.lvl], r = rngOf(st.comp.seed + '|reward|' + ev.id + dist);
-    const res = { key: ev.id + '|' + dist, ev: { id: ev.id, name: ev.name, lvl: ev.lvl, city: ev.city, date: ev.date, champ: ev.champ, indoor: ev.indoor, season: ev.season }, dist, rows, pbs: [], quals: [], records: [], trophies: [], item: null, meters: 0, xp: 0, prestige: 0 };
+    const res = { key: ev.id + '|' + dist, ev: { id: ev.id, name: ev.name, lvl: ev.lvl, city: ev.city, date: ev.date, champ: ev.champ, indoor: ev.indoor, season: ev.season }, dist, rows, wx, night, pbs: [], quals: [], records: [], trophies: [], item: null, meters: 0, xp: 0, prestige: 0 };
     const rate = E.rate(st);
     const rec = st.comp.records;
     for (const row of rows.filter(x => x.own)) {
@@ -249,6 +251,7 @@
     st.comp.results[res.key] = res;
     st.comp.log.unshift(res.key);
     for (const k of st.comp.log.splice(40)) delete st.comp.results[k];
+    LG.extras.onRace(st, res);
     return res;
   };
 

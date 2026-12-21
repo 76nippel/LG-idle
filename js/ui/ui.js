@@ -33,6 +33,28 @@
     }).join('')}</ul>`;
   }
   const recList = list => (list.length ? `<ul class="list">${list.map(([k, v]) => `<li><div><b>${esc(k)}</b><span>${esc(v.who)}${v.club ? ' · ' + esc(v.club) : ''}${v.season ? ' · Saison ' + v.season : ''}</span></div><em>${K.fmt(v.t)}</em></li>`).join('')}</ul>` : '<p class="muted">Noch keine.</p>');
+  const wxText = () => { const k = LG.weather.now(), w = LG.weather.types[k]; return `${w.name}${LG.weather.night() ? ' · Flutlicht' : ''}${w.pen > 0 ? ` <small>(${w.stat ? { str: 'Strength', end: 'Endurance', con: 'Consistency', men: 'Mentality' }[w.stat] + ' hilft' : 'bremst etwas'})</small>` : w.pen < 0 ? ' <small>(ideal, etwas schneller)</small>' : ''}`; };
+  // Rangliste mit Freunden
+  let board = null, boardErr = '', boardSort = 'km', boardBusy = false;
+  const SORTS = { km: ['Kilometer', p => p.km, v => F.m(v * 1000)], level: ['Team-Level', p => p.level, v => 'Lv ' + v], wins: ['Siege', p => p.wins, v => v + ' Siege'], prestige: ['Prestige', p => p.prestige, v => F.int(v)], badges: ['Abzeichen', p => p.badges, v => v + ' / ' + LG.achievements.length] };
+  function loadBoard(force) {
+    if (boardBusy || (board && !force)) return;
+    boardBusy = true; boardErr = '';
+    LG.board.load().then(l => { board = l; }, () => { boardErr = 'Rangliste nicht erreichbar. Sie funktioniert auf lg-idle.vercel.app mit Internet.'; }).finally(() => { boardBusy = false; UI.refresh(true); });
+  }
+  function boardHtml(s) {
+    loadBoard();
+    let h = `<p class="lead">${s.board.name ? `Du stehst als <b>${esc(s.board.name)}</b> in der Liste.` : 'Trag dich mit einem Namen ein, damit deine Freunde dich sehen.'}</p>`;
+    h += `<div class="buy">${btn(s.board.name ? 'Jetzt aktualisieren' : 'Eintragen', s.board.name ? 'bsend' : 'bname', '', true)}${s.board.name ? btn('Name ändern', 'bname', '', true, 'alt') : ''}${btn('Neu laden', 'bload', '', !boardBusy, 'alt')}</div>`;
+    h += `<div class="tabs">${Object.entries(SORTS).map(([k, v]) => `<button class="btn ${k === boardSort ? '' : 'alt'}" data-act="bsort" data-id="${k}">${v[0]}</button>`).join('')}</div>`;
+    if (boardErr) return h + `<p class="muted">${esc(boardErr)}</p>`;
+    if (!board) return h + `<p class="muted">Lädt …</p>`;
+    const [, val, fmt] = SORTS[boardSort], list = board.slice().sort((a, b) => val(b) - val(a));
+    h += `<ul class="list board">${list.map((p, i) => `<li class="${p.id === s.board.id ? 'me' : ''}"><span class="medal m${Math.min(4, i + 1)}">${i + 1}</span><div><b>${esc(p.name)}</b><span>Lv ${p.level} · ${p.team} im Team · ${p.wins} Siege · ${p.badges} Abzeichen</span></div><em>${fmt(val(p))}</em></li>`).join('') || '<li><div><span>Noch niemand eingetragen.</span></div></li>'}</ul>`;
+    const ds = Object.keys(D).filter(d => board.some(p => p.pbs && p.pbs[d]));
+    if (ds.length) h += `<h3>Beste Zeiten</h3><table class="pbt"><thead><tr><th>Disziplin</th><th>Bestzeit</th><th>von</th></tr></thead><tbody>${ds.map(d => { const b = board.filter(p => p.pbs && p.pbs[d]).sort((a, c) => a.pbs[d] - c.pbs[d])[0]; return `<tr><td>${D[d].name}</td><td>${K.fmt(b.pbs[d])}</td><td>${esc(b.name)}</td></tr>`; }).join('')}</tbody></table>`;
+    return h + `<p class="muted">Dein Eintrag wird alle 10 Minuten automatisch aktualisiert, solange das Spiel offen ist.</p>`;
+  }
   // Wettkampf-Teil im Läuferprofil
   function compSection(s, c) {
     const rec = K.rec(s, c.id), season = K.weekInfo(K.nowWeek(s)).season, prof = K.profile(c);
@@ -83,8 +105,8 @@
         h += `<p class="muted">Jeder weitere ${R.name}-Charakter kostet ${String(LG.config.sameRarityFactor).replace('.', ',')}-mal so viel wie der vorige.</p>`;
       }
       if (lvl) h += compSection(s, c);
-      h += `<dl class="stats">${row('Spezialität', esc(c.specialty || '–'))}${c.distance ? row('Distanz', esc(c.distance)) : ''}${c.motto ? row('Motto', '„' + esc(c.motto) + '“') : ''}${home ? row('Wohnt in', `<a href="#" data-act="open-b" data-id="${esc(home.id)}">${esc(home.name)}</a>`) : ''}</dl>`;
-      h += `<h3>Fähigkeiten</h3>` + (c.skills && c.skills.length ? `<ul class="list">${c.skills.map(k => `<li><b>${esc(k.name)}</b><span>${esc(k.desc || '')}</span></li>`).join('')}</ul>` : `<p class="muted">Werden ergänzt, sobald die Infos da sind.</p>`);
+      h += `<h3>Steckbrief</h3><dl class="stats">${row('Spezialität', c.specialty && c.specialty !== 'noch offen' ? esc(c.specialty) : '<span class="muted">noch offen</span>')}${c.distance ? row('Distanz', esc(c.distance)) : ''}${row('Motto / Insider', c.motto ? '„' + esc(c.motto) + '“' : '<span class="muted">noch offen</span>')}${home ? row('Wohnt in', `<a href="#" data-act="open-b" data-id="${esc(home.id)}">${esc(home.name)}</a>`) : ''}</dl>`;
+      h += `<h3>Fähigkeiten</h3>` + (c.skills && c.skills.length ? `<ul class="list">${c.skills.map(k => `<li><b>${esc(k.name)}</b><span>${esc(k.desc || '')}</span></li>`).join('')}</ul>` : `<p class="muted">Noch offen. Werden ergänzt, sobald die Infos da sind.</p>`);
       h += `<p class="muted">So wirken die Werte: Endurance, Speed und Consistency bestimmen die Leistung, Potential das Wachstum pro Trainingsstufe, Strength verstärkt das Anfeuern, Mentality den Offline-Fortschritt. Speed und Consistency sieht man auch auf der Bahn.</p>`;
       return { title: c.name, body: h };
     },
@@ -127,7 +149,7 @@
     comp(tab = 'cal') {
       const s = st(), w = K.nowWeek(s), wi = K.weekInfo(w), c = s.comp;
       let h = `<div class="tabs">${[['cal', 'Kalender'], ['rec', 'Rekorde'], ['tro', 'Pokale']].map(([k, n]) => `<button class="btn ${k === tab ? '' : 'alt'}" data-act="ctab" data-id="${k}">${n}</button>`).join('')}</div>`;
-      h += `<dl class="stats">${row('Saison ' + wi.season, `Woche ${wi.week} · ${K.seasonName(wi.week)}`)}${row('Nächste Woche in', F.dur(K.weekLeftMs(s) / 1000))}${row('Prestige', `${F.int(c.prestige)} <small>(+${F.int(c.prestige * LG.config.prestigeBonus * 100)} % Leistung)</small>`)}</dl>`;
+      h += `<dl class="stats">${row('Saison ' + wi.season, `Woche ${wi.week} · ${K.seasonName(wi.week)}`)}${row('Nächste Woche in', F.dur(K.weekLeftMs(s) / 1000))}${row('Prestige', `${F.int(c.prestige)} <small>(+${F.int(c.prestige * LG.config.prestigeBonus * 100)} % Leistung)</small>`)}${row('Wetter', wxText())}</dl>`;
       if (tab === 'cal') {
         h += `<h3>Diese Woche</h3>` + evList(s, K.events(s, w), true);
         for (let k = 1; k <= 4; k++) { const ww = w + k, i2 = K.weekInfo(ww); h += `<h3>Woche ${i2.week}${i2.season !== wi.season ? ' · Saison ' + i2.season : ''} <small>in ${F.dur(K.weekStartsInMs(s, ww) / 1000)}</small></h3>` + evList(s, K.events(s, ww), false); }
@@ -155,7 +177,7 @@
       const L = LV[ev.lvl], dist = evDist[id] && ev.d.includes(evDist[id]) ? evDist[id] : ev.d[0], now = K.canStart(s, ev), past = ev.w < K.nowWeek(s);
       let h = `<p class="evhead">${badge(ev)} <span>${L.name}${ev.champ ? ' · Meisterschaft' : ''}${ev.indoor ? ' · Halle' : ''}</span></p>`;
       const win = (L.reward.base + E.rate(s) * L.reward.sec);
-      h += `<dl class="stats">${row('Datum', K.dateStr(ev.date) + ', ' + ev.time + ' Uhr')}${row('Ort', esc(ev.city))}${row('Disziplinen', ev.d.map(d => D[d].name).join(', '))}${row('Zugang', E.level(s) >= L.minTeam ? `<span class="ok">ab Team-Level ${L.minTeam}</span>` : `<span class="no">ab Team-Level ${L.minTeam} (du: ${E.level(s)})</span>`)}${row('Normen', L.normF ? ev.d.map(d => D[d].name + ' ' + K.fmt(K.norm(ev.lvl, d))).join('<br>') : 'keine, offen für alle')}${row('Startplätze', `${ev.slots} eigene (gesamt über alle Disziplinen)`)}${row('Feld', L.field + ' Gegner:innen')}${row('Sieg bringt', `${F.m(win)} · ${F.int(L.reward.xp)} XP · ${L.reward.prestige} Prestige`)}${row('Ausrüstung', F.pct(L.drop) + ' Chance bei Podium')}</dl>`;
+      h += `<dl class="stats">${row('Datum', K.dateStr(ev.date) + ', ' + ev.time + ' Uhr')}${row('Ort', esc(ev.city))}${row('Disziplinen', ev.d.map(d => D[d].name).join(', '))}${row('Zugang', E.level(s) >= L.minTeam ? `<span class="ok">ab Team-Level ${L.minTeam}</span>` : `<span class="no">ab Team-Level ${L.minTeam} (du: ${E.level(s)})</span>`)}${row('Normen', L.normF ? ev.d.map(d => D[d].name + ' ' + K.fmt(K.norm(ev.lvl, d))).join('<br>') : 'keine, offen für alle')}${row('Startplätze', `${ev.slots} eigene (gesamt über alle Disziplinen)`)}${row('Feld', L.field + ' Gegner:innen')}${row('Sieg bringt', `${F.m(win)} · ${F.int(L.reward.xp)} XP · ${L.reward.prestige} Prestige`)}${row('Ausrüstung', F.pct(L.drop) + ' Chance bei Podium')}${row('Wetter jetzt', ev.indoor ? 'Halle, kein Einfluss' : wxText())}</dl>`;
       h += `<div class="tabs">${ev.d.map(d => `<button class="btn ${d === dist ? '' : 'alt'}" data-act="evd" data-id="${esc(id + '|' + d)}">${D[d].name}${K.isDone(s, ev, d) ? ' ✓' : ''}</button>`).join('')}</div>`;
       const key = ev.id + '|' + dist;
       if (K.isDone(s, ev, dist)) {
@@ -185,9 +207,20 @@
       h += `<p class="muted">Die Chancen sind geschätzt. Die Zeit ergibt sich aus Attributen, Trainingsstufe, Wettkampferfahrung, Ausrüstung, Vorbereitung und Tagesform. Höchstens ${LG.compConfig.maxOwn} eigene Starter:innen pro Wettkampf.</p>`;
       return { title: ev.name, body: h };
     },
-    goals() {
-      const s = st();
-      let h = `<p class="lead">Jedes Ziel zählt alle jemals gelaufenen Meter und gibt dauerhaft +10 % Leistung.</p><ul class="list goals">`;
+    goals(tab = 'goals') {
+      const s = st(), X = LG.extras;
+      let h = `<div class="tabs">${[['goals', 'Ziele'], ['tasks', 'Aufgaben' + (X.tasksReady(s) ? ' •' : '')], ['ach', 'Erfolge'], ['board', 'Rangliste']].map(([k, n]) => `<button class="btn ${k === tab ? '' : 'alt'}" data-act="gtab" data-id="${k}">${n}</button>`).join('')}</div>`;
+      if (tab === 'tasks') {
+        h += `<p class="lead">Jeden Tag drei neue Aufgaben. Jede bringt ${F.m(X.taskReward(s))} (10 Minuten Teamleistung).</p><ul class="list goals">`;
+        s.tasks.list.forEach((t, i) => { const p = X.taskProg(s, t); h += `<li class="${t.claimed ? 'done' : ''}"><div><b>${esc(X.taskName(t))}</b><i class="prog"><i style="width:${(p * 100).toFixed(1)}%"></i></i></div><em>${t.claimed ? 'erledigt' : p >= 1 ? btn('Abholen', 'task', String(i), true) : F.pct(p)}</em></li>`; });
+        return { title: 'Ziele', body: h + `</ul><p class="muted">Neue Aufgaben gibt es um Mitternacht. Erledigt insgesamt: ${F.int(s.cnt.tasks)}.</p>` };
+      }
+      if (tab === 'ach') {
+        h += `<p class="lead">${s.ach.length} von ${LG.achievements.length} Abzeichen.</p><div class="badges">${LG.achievements.map(a => `<div class="${s.ach.includes(a.id) ? 'on' : ''}"><i></i><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`).join('')}</div>`;
+        return { title: 'Ziele', body: h };
+      }
+      if (tab === 'board') return { title: 'Ziele', body: h + boardHtml(s) };
+      h += `<p class="lead">Jedes Ziel zählt alle jemals gelaufenen Meter und gibt dauerhaft +10 % Leistung.</p><ul class="list goals">`;
       for (const gl of LG.goals) {
         const done = s.goals.includes(gl.id), p = Math.min(1, s.lifetime / gl.m);
         h += `<li class="${done ? 'done' : ''}"><div><b>${esc(gl.name)}</b><span>${F.m(gl.m)}</span><i class="prog"><i style="width:${(p * 100).toFixed(1)}%"></i></i></div><em>${done ? 'geschafft' : F.pct(p)}</em></li>`;
@@ -293,6 +326,15 @@
     else if (act === 'offx2') { g().doubleOffline(); UI.modalClose(); return; }
     else if (act === 'daily') { g().claimDaily(); UI.modalClose(); return; }
     else if (act === 'ctab') { UI.open('comp', id); return; }
+    else if (act === 'gtab') { UI.open('goals', id); return; }
+    else if (act === 'task') { const gain = LG.extras.claimTask(s, +id); if (gain) { LG.audio.sfx('coin'); UI.toast(`Aufgabe erledigt: +${F.m(gain)}`, 'good'); LG.store.save(s); UI.hud(true); } }
+    else if (act === 'bsort') { boardSort = id; }
+    else if (act === 'bload') { loadBoard(true); }
+    else if (act === 'bname') { UI.modal(`<h2>Name für die Rangliste</h2><p>So sehen dich deine Freunde. Höchstens 20 Zeichen.</p><input id="bname" maxlength="20" autocomplete="off" value="${esc(s.board.name)}" placeholder="Dein Name"><div class="buy">${btn('Speichern', 'dobname', '', true)}${btn('Abbrechen', 'mclose', '', true, 'alt')}</div>`); $('bname').focus(); return; }
+    else if (act === 'dobname' || act === 'bsend') {
+      if (act === 'dobname') { const n = $('bname').value.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 20); if (!n) { UI.toast('Bitte einen Namen eingeben.'); return; } s.board.name = n; LG.store.save(s); UI.modalClose(); }
+      LG.board.send(s).then(ok => { UI.toast(ok ? 'Rangliste aktualisiert.' : 'Senden hat nicht geklappt.', ok ? 'good' : ''); if (ok) loadBoard(true); }, () => UI.toast('Rangliste nicht erreichbar.'));
+    }
     else if (act === 'open-ev') { UI.open('event', id); return; }
     else if (act === 'evd') { const [eid, d] = id.split('|'); evDist[eid] = d; }
     else if (act === 'nom') {

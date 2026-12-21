@@ -74,7 +74,7 @@
       list.push({ id: `${w}-${list.length}`, w, season, week, name, lvl, d, city, indoor: !!extra.indoor, champ: !!extra.champ,
         date: new Date(CC.firstYear + season - 1, 0, 1 + (week - 1) * 7 + dow).getTime(), time: `${hh}:${mm}`, slots: Math.min(CC.maxOwn, LV[lvl].slots), tpl: extra.tpl || name });
     };
-    for (const f of LG.compFixed) if (f.week === week && (!f.every || (season % 2 === 1) === f.odd)) add(f.name, f.lvl, f.d, f.city, f);
+    for (const f of LG.compFixed) if (f.week === week && (!f.every || season % f.every === f.rem)) add(f.name, f.lvl, f.d, f.city, f);
     const tpls = LG.compTemplates[sname];
     for (let i = 0, n = 1 + (r() < 0.55 ? 1 : 0); i < n; i++) {
       const t = pickR(r, tpls), city = pickR(r, LG.compCities.regional);
@@ -138,7 +138,7 @@
     const clubs = ev.lvl === 'regional' ? LG.compClubs.regional : ev.lvl === 'bayern' ? LG.compClubs.bayern.concat(LG.compClubs.regional) : LG.compClubs.deutsch.concat(LG.compClubs.bayern);
     const used = new Set(), out = [];
     for (let i = 0; i < L.field; i++) {
-      const nat = ev.lvl === 'intl' ? (r() < 0.2 ? 'GER' : pickR(r, countries)) : 'GER';
+      const nat = L.order >= 3 ? (r() < 0.2 ? 'GER' : pickR(r, countries)) : 'GER';
       let name; do name = pickR(r, N[nat].f) + ' ' + pickR(r, N[nat].l); while (used.has(name)); used.add(name);
       const P = L.fieldP[0] + (L.fieldP[1] - L.fieldP[0]) * (r() + r()) / 2;
       const s = { spd: 6 + r() * 4, end: 6 + r() * 4, con: 4 + r() * 5 };

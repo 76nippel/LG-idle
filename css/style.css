@@ -131,8 +131,8 @@ button { font: inherit; color: inherit; }
 .ccard.lg .cs i { height: 7px; }
 .ccard.lg .cs b { font-size: 14px; }
 .ccard.lg .cs { padding: 4px 12px 12px; }
-.r-legendary .ch, .r-goated .ch, .r-mythic .ch, .r-epic .ch { background: linear-gradient(90deg, var(--rc), var(--rg), var(--rc)); background-size: 200% 100%; animation: shine 3s linear infinite; }
-.r-legendary:not(.locked)::after, .r-goated:not(.locked)::after, .r-mythic:not(.locked)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.45) 50%, transparent 60%); background-size: 250% 100%; animation: shine 2.6s linear infinite; pointer-events: none; }
+.r-legendary .ch, .r-goated .ch, .r-mythic .ch, .r-stars .ch, .r-superstars .ch, .r-epic .ch { background: linear-gradient(90deg, var(--rc), var(--rg), var(--rc)); background-size: 200% 100%; animation: shine 3s linear infinite; }
+.r-legendary:not(.locked)::after, .r-goated:not(.locked)::after, .r-mythic:not(.locked)::after, .r-stars:not(.locked)::after, .r-superstars:not(.locked)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.45) 50%, transparent 60%); background-size: 250% 100%; animation: shine 2.6s linear infinite; pointer-events: none; }
 @keyframes shine { from { background-position: 200% 0; } to { background-position: -50% 0; } }
 .btn.rar { background: var(--rc, var(--green)); }
 .who { box-shadow: inset 4px 0 0 var(--rc, transparent); }

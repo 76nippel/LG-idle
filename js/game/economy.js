@@ -6,7 +6,7 @@
 
   const E = LG.eco = {
     byId, upgById,
-    xpForLevel: L => (L <= 1 ? 0 : Math.round(120 * (Math.pow(2.6, L - 1) - 1))),
+    xpForLevel: L => (L <= 1 ? 0 : Math.round(120 * (Math.pow(2.75, L - 1) - 1))),
     levelFromXp(xp) { let L = 1; while (L < 200 && xp >= E.xpForLevel(L + 1)) L++; return L; },
     level: st => E.levelFromXp(st.xp),
 

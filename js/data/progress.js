@@ -1,4 +1,4 @@
-// Langzeit-Ziele (gemessen an allen jemals gelaufenen Metern). Jedes Ziel gibt dauerhaft +10 %.
+// Langzeit-Ziele (gemessen an allen jemals gelaufenen Metern). Jedes Ziel gibt dauerhaft +5 %.
 LG.goals = [
   { id: 'runde',  m: 400,       name: 'Erste Stadionrunde' },
   { id: '5k',     m: 5000,      name: '5 Kilometer' },

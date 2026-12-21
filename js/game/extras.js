@@ -124,7 +124,11 @@
       if (won && res.ev.champ && res.ev.lvl === 'regional') give('champ_reg');
       if (won && res.ev.champ && res.ev.lvl === 'bayern') give('champ_by');
       if (won && res.ev.champ && res.ev.lvl === 'deutsch') give('champ_dm');
-      if (res.ev.lvl === 'intl') give('intl');
+      if (LG.compLevels[res.ev.lvl].order >= 3) give('intl');
+      if (won && res.ev.champ && res.ev.lvl === 'em') give('champ_em');
+      if (won && res.ev.champ && res.ev.lvl === 'wm') give('champ_wm');
+      if (won && res.ev.lvl === 'olympia') give('olympia');
+      if (res.ev.lvl === 'olympia') give('olympia_start');
       if (won && res.ev.lvl === 'intl') give('intl_win');
       if (res.records.some(r => r.kind === 'Vereinsrekord')) give('record');
       if (won && res.wx === 'regen') give('rain_win');
@@ -149,6 +153,12 @@
     { id: 'champ_dm', name: 'Erster DM-Sieg',        desc: 'Gewinn eine Deutsche Meisterschaft.' },
     { id: 'intl',     name: 'International',         desc: 'Starte bei einem internationalen Rennen.' },
     { id: 'intl_win', name: 'Weltklasse',            desc: 'Gewinn ein internationales Rennen.' },
+    { id: 'champ_em', name: 'Europameister',         desc: 'Gewinn eine Europameisterschaft.' },
+    { id: 'champ_wm', name: 'Weltmeister',           desc: 'Gewinn eine Weltmeisterschaft.' },
+    { id: 'olympia_start', name: 'Olympionike',      desc: 'Starte bei Olympischen Spielen.' },
+    { id: 'olympia', name: 'Olympiasieger',          desc: 'Gewinn Gold bei Olympischen Spielen.' },
+    { id: 'star',     name: 'Star im Team',          desc: 'Hol einen Star ins Team.',                 ok: s => E.team(s).some(c => c.rarity === 'stars') },
+    { id: 'superstar', name: 'Weltklasse im Team',   desc: 'Hol einen Superstar ins Team.',            ok: s => E.team(s).some(c => c.rarity === 'superstars') },
     { id: 'sweep',    name: 'Dreifachsieg',          desc: 'Drei eigene Läufer:innen auf dem Podest.' },
     { id: 'record',   name: 'Vereinsrekord',         desc: 'Stell einen Vereinsrekord auf.' },
     { id: 'pb10',     name: 'Bestzeitenjäger',       desc: '10 persönliche Bestzeiten im Team.',       ok: s => pbCount(s) >= 10 },

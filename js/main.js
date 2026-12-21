@@ -177,8 +177,8 @@
     if (now - lastGoal > 500) {
       lastGoal = now;
       const got = E.checkGoals(st);
-      if (got.length === 1) UI.toast(`Ziel erreicht: ${got[0].name}! Dauerhaft +10 %`, 'good');
-      else if (got.length) UI.toast(`${got.length} Ziele erreicht (bis ${got[got.length - 1].name})! Dauerhaft +${got.length * 10} %`, 'good');
+      if (got.length === 1) UI.toast(`Ziel erreicht: ${got[0].name}! Dauerhaft +5 %`, 'good');
+      else if (got.length) UI.toast(`${got.length} Ziele erreicht (bis ${got[got.length - 1].name})! Dauerhaft +${got.length * 5} %`, 'good');
     }
     if (now - dailyT > 30e3) { dailyT = now; checkDaily(); }
     if (now - achT > 1000) {   // Erfolge, Tagesaufgaben, Rangliste

@@ -220,7 +220,7 @@
         return { title: 'Ziele', body: h };
       }
       if (tab === 'board') return { title: 'Ziele', body: h + boardHtml(s) };
-      h += `<p class="lead">Jedes Ziel zählt alle jemals gelaufenen Meter und gibt dauerhaft +10 % Leistung.</p><ul class="list goals">`;
+      h += `<p class="lead">Jedes Ziel zählt alle jemals gelaufenen Meter und gibt dauerhaft +5 % Leistung.</p><ul class="list goals">`;
       for (const gl of LG.goals) {
         const done = s.goals.includes(gl.id), p = Math.min(1, s.lifetime / gl.m);
         h += `<li class="${done ? 'done' : ''}"><div><b>${esc(gl.name)}</b><span>${F.m(gl.m)}</span><i class="prog"><i style="width:${(p * 100).toFixed(1)}%"></i></i></div><em>${done ? 'geschafft' : F.pct(p)}</em></li>`;

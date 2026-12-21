@@ -30,7 +30,10 @@ LG.compLevels = {
   regional: { name: 'Regional',                   short: 'REG', order: 0, normF: null, minTeam: 1,  fieldP: [48, 74], field: 10, slots: 3, color: '#4f8a3a', reward: { sec: 600,  base: 1500,   xp: 800,    prestige: 1 },  drop: 0.05 },
   bayern:   { name: 'Bayerische Meisterschaften', short: 'BY',  order: 1, normF: 1.32, minTeam: 4,  fieldP: [70, 86], field: 12, slots: 3, color: '#3d7fd6', reward: { sec: 1800, base: 20000,  xp: 8000,   prestige: 5 },  drop: 0.15 },
   deutsch:  { name: 'Deutsche Meisterschaften',   short: 'DM',  order: 2, normF: 1.15, minTeam: 8,  fieldP: [84, 95], field: 12, slots: 2, color: '#c43c2e', reward: { sec: 5400, base: 3e5,    xp: 1e5,    prestige: 20 }, drop: 0.35 },
-  intl:     { name: 'International',              short: 'INT', order: 3, normF: 1.06, minTeam: 12, fieldP: [94, 103], field: 12, slots: 1, color: '#e2a72a', reward: { sec: 14400, base: 5e6,   xp: 2e6,    prestige: 80 }, drop: 0.7 }
+  intl:     { name: 'International',              short: 'INT', order: 3, normF: 1.06, minTeam: 12, fieldP: [94, 103], field: 12, slots: 1, color: '#e2a72a', reward: { sec: 14400, base: 5e6,   xp: 2e6,    prestige: 80 }, drop: 0.7 },
+  em:       { name: 'Europameisterschaften',      short: 'EM',  order: 4, normF: 1.04, minTeam: 16, fieldP: [97, 105], field: 12, slots: 3, color: '#1f4fbf', reward: { sec: 28800, base: 5e8,   xp: 1e8,    prestige: 200 }, drop: 0.8 },
+  wm:       { name: 'Weltmeisterschaften',        short: 'WM',  order: 5, normF: 1.025, minTeam: 22, fieldP: [100, 108], field: 12, slots: 3, color: '#7a1fbf', reward: { sec: 57600, base: 5e10, xp: 1e10,   prestige: 500 }, drop: 0.9 },
+  olympia:  { name: 'Olympische Spiele',          short: 'OS',  order: 6, normF: 1.02, minTeam: 26, fieldP: [102, 110], field: 12, slots: 3, color: '#d4a017', reward: { sec: 86400, base: 5e12, xp: 1e12,   prestige: 1500 }, drop: 1 }
 };
 
 // Feste Meisterschaften (einmal pro Saison). every: 2 = nur jede zweite Saison (odd = ungerade Saisons)
@@ -47,13 +50,17 @@ LG.compFixed = [
   { week: 26, name: 'Bayerische Meisterschaften 3000 m',       lvl: 'bayern',   d: ['3000'], city: 'Augsburg', champ: true },
   { week: 28, name: 'Deutsche Jugendmeisterschaften',          lvl: 'deutsch',  d: ['800', '1500', '3000'], city: 'Ulm', champ: true },
   { week: 30, name: 'Deutsche Meisterschaften',                lvl: 'deutsch',  d: ['800', '1500', '5000'], city: 'Kassel', champ: true },
-  { week: 33, name: 'Europäische Meisterschaften',             lvl: 'intl',     d: ['800', '1500', '5000'], city: 'Lissabon', champ: true, every: 2, odd: true },
-  { week: 33, name: 'Weltmeisterschaften',                     lvl: 'intl',     d: ['800', '1500', '5000'], city: 'Tokio', champ: true, every: 2, odd: false },
+  { week: 33, name: 'Europameisterschaften',                   lvl: 'em',       d: ['800', '1500', '5000', '10k'], city: 'Lissabon', champ: true, every: 2, rem: 1 },
+  { week: 34, name: 'Weltmeisterschaften',                     lvl: 'wm',       d: ['800', '1500', '5000', '10k'], city: 'Tokio', champ: true, every: 4, rem: 2 },
+  { week: 32, name: 'Olympische Spiele',                       lvl: 'olympia',  d: ['800', '1500', '5000', '10k'], city: 'Los Angeles', champ: true, every: 4, rem: 0 },
+  { week: 9,  name: 'Hallen-Weltmeisterschaften',              lvl: 'wm',       d: ['1500', '3000'], city: 'Toruń', indoor: true, champ: true, every: 2, rem: 0 },
+  { week: 11, name: 'Cross-Weltmeisterschaften',               lvl: 'wm',       d: ['cross'], city: 'Bathurst', champ: true, every: 2, rem: 1 },
+  { week: 37, name: 'Halbmarathon-Weltmeisterschaften',        lvl: 'wm',       d: ['hm'], city: 'Kopenhagen', champ: true },
   { week: 38, name: 'Bayerische Halbmarathonmeisterschaften',  lvl: 'bayern',   d: ['hm'], city: 'Regensburg', champ: true },
   { week: 40, name: 'Deutsche Halbmarathonmeisterschaften',    lvl: 'deutsch',  d: ['hm'], city: 'Hannover', champ: true },
   { week: 42, name: 'Oberpfalz-Crossmeisterschaften',          lvl: 'regional', d: ['cross'], city: 'Amberg', champ: true },
   { week: 44, name: 'Bayerische Laufserie – Finale',           lvl: 'regional', d: ['10k'], city: 'Landshut' },
-  { week: 50, name: 'Europäische Crosslaufmeisterschaften',    lvl: 'intl',     d: ['cross'], city: 'Brüssel', champ: true }
+  { week: 50, name: 'Crosslauf-Europameisterschaften',          lvl: 'em',       d: ['cross'], city: 'Brüssel', champ: true }
 ];
 
 // Jahreszeiten (Spielwochen) und wöchentliche Wettkampf-Vorlagen. {city} wird ersetzt. pick = so viele Disziplinen zufällig

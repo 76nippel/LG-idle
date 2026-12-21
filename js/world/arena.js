@@ -404,7 +404,7 @@
     for (const q of res.quals) h += `<div class="bn q"><b>NORM GEKNACKT</b> ${esc(q.name)} darf jetzt bei <strong>${LV[q.lvl].name}</strong> über ${D[q.dist].name} starten.</div>`;
     for (const r of res.records) h += `<div class="bn rec"><b>${esc(r.kind.toUpperCase())}</b> ${esc(r.who)} ${K.fmt(r.t)}${r.old ? ` <small>vorher ${K.fmt(r.old)}</small>` : ''}</div>`;
     for (const tr of res.trophies) h += `<div class="bn tro"><b>POKAL</b> ${esc(tr.who)}: Platz ${tr.place} · ${esc(tr.name)}</div>`;
-    if (res.item) { const it = LG.compItems.find(i => i.id === res.item); h += `<div class="bn item" style="--rc:${LG.rarities[it.rarity].color}"><b>AUSRÜSTUNG: ${esc(it.name)}</b> ${esc(it.desc)} für das ganze Team</div>`; }
+    if (res.cash) h += `<div class="bn item" style="--rc:#e2b23c"><b>PREISGELD +${LG.fmt.int(res.cash)} €</b> Jetzt ${LG.fmt.int(LG.game.st.comp.cash)} € für Mystery-Boxen (Wettkämpfe › Mystery-Boxen)</div>`;
     h += `<p class="rew">Belohnung: <b>+${LG.fmt.m(res.meters)}</b> · <b>+${LG.fmt.int(res.xp)} XP</b> · <b>+${res.prestige} Prestige</b></p>`;
     h += `<div class="tbl"><table><thead><tr><th>Pl.</th><th>Name</th><th>Verein</th><th>Zeit</th><th>PB</th><th>Rückst.</th></tr></thead><tbody>`;
     for (const x of res.rows) h += `<tr class="${x.own ? 'own' : ''}"><td>${x.place}</td><td>${esc(x.name)}</td><td>${esc(x.club)}</td><td>${K.fmt(x.time)}${x.isPb ? ' <i>PB</i>' : ''}</td><td>${K.fmt(x.pb)}</td><td>${x.gap ? '+' + x.gap.toFixed(2).replace('.', ',') : '–'}</td></tr>`;

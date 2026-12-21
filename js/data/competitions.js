@@ -25,15 +25,15 @@ LG.disciplines = {
 };
 
 // Wettkampfebenen. normF: Norm = Referenzzeit × normF (null = offen). fieldP: Stärke der Gegner.
-// reward: sec = Sekunden Teamleistung als Trainingspunkte für Platz 1, base = feste Trainingspunkte, xp, prestige; drop = Chance auf Ausrüstung bei Podium
+// reward: sec = Sekunden Teamleistung als Trainingspunkte für Platz 1, base = feste Trainingspunkte, xp, prestige; purse = Preisgeld in € für Platz 1 (Plätze 2–8 anteilig)
 LG.compLevels = {
-  regional: { name: 'Regional',                   short: 'REG', order: 0, normF: null, minTeam: 1,  fieldP: [66, 84], field: 10, slots: 3, color: '#4f8a3a', reward: { sec: 300,  base: 1500,   xp: 800,    prestige: 1 },  drop: 0.05 },
-  bayern:   { name: 'Bayerische Meisterschaften', short: 'BY',  order: 1, normF: 1.22, minTeam: 4,  fieldP: [80, 90], field: 12, slots: 3, color: '#3d7fd6', reward: { sec: 900, base: 20000,  xp: 8000,   prestige: 5 },  drop: 0.15 },
-  deutsch:  { name: 'Deutsche Meisterschaften',   short: 'DM',  order: 2, normF: 1.085, minTeam: 8,  fieldP: [88, 96], field: 12, slots: 2, color: '#c43c2e', reward: { sec: 2700, base: 3e5,    xp: 1e5,    prestige: 20 }, drop: 0.35 },
-  intl:     { name: 'International',              short: 'INT', order: 3, normF: 1.055, minTeam: 12, fieldP: [94, 100], field: 12, slots: 1, color: '#e2a72a', reward: { sec: 7200, base: 5e6,   xp: 2e6,    prestige: 80 }, drop: 0.7 },
-  em:       { name: 'Europameisterschaften',      short: 'EM',  order: 4, normF: 1.04, minTeam: 16, fieldP: [96, 101], field: 12, slots: 3, color: '#1f4fbf', reward: { sec: 14400, base: 5e8,   xp: 1e8,    prestige: 200 }, drop: 0.8 },
-  wm:       { name: 'Weltmeisterschaften',        short: 'WM',  order: 5, normF: 1.025, minTeam: 22, fieldP: [98, 102.5], field: 12, slots: 3, color: '#7a1fbf', reward: { sec: 28800, base: 5e10, xp: 1e10,   prestige: 500 }, drop: 0.9 },
-  olympia:  { name: 'Olympische Spiele',          short: 'OS',  order: 6, normF: 1.02, minTeam: 26, fieldP: [99.5, 103], field: 12, slots: 3, color: '#d4a017', reward: { sec: 43200, base: 5e12, xp: 1e12,   prestige: 1500 }, drop: 1 }
+  regional: { name: 'Regional',                   short: 'REG', order: 0, normF: null, minTeam: 1,  fieldP: [66, 84], field: 10, slots: 3, color: '#4f8a3a', reward: { sec: 300,  base: 1500,   xp: 800,    prestige: 1 }, purse: 150 },
+  bayern:   { name: 'Bayerische Meisterschaften', short: 'BY',  order: 1, normF: 1.22, minTeam: 4,  fieldP: [80, 90], field: 12, slots: 3, color: '#3d7fd6', reward: { sec: 900, base: 20000,  xp: 8000,   prestige: 5 }, purse: 600 },
+  deutsch:  { name: 'Deutsche Meisterschaften',   short: 'DM',  order: 2, normF: 1.085, minTeam: 8,  fieldP: [88, 96], field: 12, slots: 2, color: '#c43c2e', reward: { sec: 2700, base: 3e5,    xp: 1e5,    prestige: 20 }, purse: 2500 },
+  intl:     { name: 'International',              short: 'INT', order: 3, normF: 1.055, minTeam: 12, fieldP: [94, 100], field: 12, slots: 1, color: '#e2a72a', reward: { sec: 7200, base: 5e6,   xp: 2e6,    prestige: 80 }, purse: 8000 },
+  em:       { name: 'Europameisterschaften',      short: 'EM',  order: 4, normF: 1.04, minTeam: 16, fieldP: [96, 101], field: 12, slots: 3, color: '#1f4fbf', reward: { sec: 14400, base: 5e8,   xp: 1e8,    prestige: 200 }, purse: 20000 },
+  wm:       { name: 'Weltmeisterschaften',        short: 'WM',  order: 5, normF: 1.025, minTeam: 22, fieldP: [98, 102.5], field: 12, slots: 3, color: '#7a1fbf', reward: { sec: 28800, base: 5e10, xp: 1e10,   prestige: 500 }, purse: 50000 },
+  olympia:  { name: 'Olympische Spiele',          short: 'OS',  order: 6, normF: 1.02, minTeam: 26, fieldP: [99.5, 103], field: 12, slots: 3, color: '#d4a017', reward: { sec: 43200, base: 5e12, xp: 1e12,   prestige: 1500 }, purse: 120000 }
 };
 
 // Feste Meisterschaften (einmal pro Saison). every: 2 = nur jede zweite Saison (odd = ungerade Saisons)
@@ -108,15 +108,31 @@ LG.compNames = {
   IRL: { f: ['Cian', 'Oisín', 'Seán'], l: ['Murphy', 'Byrne', 'Walsh'] }
 };
 
-// Ausrüstung (Belohnung bei Podiumsplätzen). bonus in Leistungspunkten je Untergrund (all = überall)
+// Ausrüstung aus Mystery-Boxen. bonus in Leistungspunkten je Untergrund (all = überall). IDs nicht ändern (Spielstände)
 LG.compItems = [
+  { id: 'socks',   name: 'Kompressionssocken',     rarity: 'common',    bonus: { all: 0.2 },   desc: '+0,2 Leistung überall' },
+  { id: 'trikot',  name: 'Vereinstrikot',          rarity: 'common',    bonus: { all: 0.3 },   desc: '+0,3 Leistung überall' },
+  { id: 'gels',    name: 'Energie-Gels',           rarity: 'common',    bonus: { road: 0.5 },  desc: '+0,5 Leistung auf der Straße' },
+  { id: 'trainer', name: 'Trainingsschuhe',        rarity: 'common',    bonus: { all: 0.2 },   desc: '+0,2 Leistung überall' },
+  { id: 'cap',     name: 'Laufkappe',              rarity: 'common',    bonus: { cross: 0.4 }, desc: '+0,4 Leistung im Cross' },
   { id: 'spikes',  name: 'Carbon-Spikes',          rarity: 'rare',      bonus: { track: 0.8 }, desc: '+0,8 Leistung auf der Bahn' },
   { id: 'racer',   name: 'Carbon-Straßenschuh',    rarity: 'rare',      bonus: { road: 1.0 },  desc: '+1,0 Leistung auf der Straße' },
   { id: 'xc',      name: 'Cross-Spikes',           rarity: 'rare',      bonus: { cross: 1.0 }, desc: '+1,0 Leistung im Cross' },
+  { id: 'nomio',   name: 'Nomio',                  rarity: 'rare',      bonus: { all: 0.4 },   desc: '+0,4 Leistung überall' },
+  { id: 'bicarb',  name: 'Bicarb',                 rarity: 'epic',      bonus: { all: 0.3, track: 0.6 }, desc: '+0,3 Leistung überall, auf der Bahn +0,9' },
   { id: 'watch',   name: 'Pulsuhr Pro',            rarity: 'epic',      bonus: { all: 0.5 },   desc: '+0,5 Leistung überall' },
   { id: 'boots',   name: 'Regenerationsstiefel',   rarity: 'epic',      bonus: { all: 0.6 },   desc: '+0,6 Leistung überall' },
+  { id: 'gun',     name: 'Massagepistole',         rarity: 'epic',      bonus: { all: 0.5 },   desc: '+0,5 Leistung überall' },
   { id: 'camp',    name: 'Höhentrainingslager',    rarity: 'legendary', bonus: { all: 1.2 },   desc: '+1,2 Leistung überall' },
-  { id: 'kit',     name: 'Vereinstrikot Gold',     rarity: 'legendary', bonus: { all: 1.0 },   desc: '+1,0 Leistung überall' }
+  { id: 'kit',     name: 'Vereinstrikot Gold',     rarity: 'legendary', bonus: { all: 1.0 },   desc: '+1,0 Leistung überall' },
+  { id: 'prospk',  name: 'Carbon-Spikes Pro',      rarity: 'legendary', bonus: { track: 1.6 }, desc: '+1,6 Leistung auf der Bahn' },
+  { id: 'proto',   name: 'Prototyp-Carbonschuh',   rarity: 'mythic',    bonus: { all: 2.0 },   desc: '+2,0 Leistung überall' }
+];
+// Mystery-Boxen: Preis in € Preisgeld, Chancen (%) je Seltenheit. Doppelte Ausrüstung gibt 30 % des Preises zurück
+LG.compBoxes = [
+  { id: 'bronze', name: 'Bronze-Box', price: 500,   color: '#b07a45', odds: { common: 70, rare: 25, epic: 5 } },
+  { id: 'silber', name: 'Silber-Box', price: 3000,  color: '#9aa3ad', odds: { common: 25, rare: 45, epic: 24, legendary: 6 } },
+  { id: 'gold',   name: 'Gold-Box',   price: 15000, color: '#e2b23c', odds: { rare: 30, epic: 42, legendary: 25, mythic: 3 } }
 ];
 
 // Wettkampfvorbereitung (gilt je Läufer:in)

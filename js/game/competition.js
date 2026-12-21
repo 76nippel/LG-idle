@@ -22,7 +22,7 @@
       log: Array.isArray(o.log) ? o.log.filter(k => typeof k === 'string') : [],
       chars: o.chars && typeof o.chars === 'object' ? o.chars : {},
       records: Object.assign({ team: {}, course: {}, champ: {}, season: {} }, o.records && typeof o.records === 'object' ? o.records : {}),
-      prestige: num(o.prestige), trophies: Array.isArray(o.trophies) ? o.trophies : [], items: Array.isArray(o.items) ? o.items.filter(i => typeof i === 'string') : []
+      prestige: num(o.prestige), trophies: Array.isArray(o.trophies) ? o.trophies : [], items: Array.isArray(o.items) ? o.items.filter(i => typeof i === 'string') : [], cash: num(o.cash), cashTotal: num(o.cashTotal)
     };
     return c;
   };
@@ -191,6 +191,19 @@
     const prep = K.rec(st, c.id).prep, f = prep === 'regeneration' ? 0.6 : prep === 'intensiv' ? 1.25 : 1;
     return CC.recoverMin[dist] * (ev.champ ? 1.5 : 1) * (1 + LV[ev.lvl].order * 0.25) * f * (1.15 - c.stats.con * 0.03);
   };
+  // Mystery-Box öffnen: Seltenheit nach Chancen, dann zufällige Ausrüstung dieser Seltenheit; doppelt = 30 % zurück
+  K.openBox = function (st, boxId, rnd = Math.random) {
+    const b = LG.compBoxes.find(x => x.id === boxId);
+    if (!b || st.comp.cash < b.price) return null;
+    st.comp.cash -= b.price;
+    let roll = rnd() * 100, rar = null;
+    for (const [k, p] of Object.entries(b.odds)) { if ((roll -= p) < 0) { rar = k; break; } }
+    rar = rar || Object.keys(b.odds).pop();
+    const pool = LG.compItems.filter(i => i.rarity === rar), it = pool[Math.floor(rnd() * pool.length)];
+    const dup = st.comp.items.includes(it.id), refund = dup ? Math.round(b.price * 0.3) : 0;
+    if (dup) st.comp.cash += refund; else st.comp.items.push(it.id);
+    return { item: it, dup, refund };
+  };
   K.run = function (st, ev, dist, ids) {
     ids = [...new Set(ids)];
     const other = K.nominatedElsewhere(st, ev, dist);
@@ -199,7 +212,7 @@
     if (ids.some(id => !LG.memberById[id] || !K.eligible(st, ev, LG.memberById[id], dist).ok)) return null;
     const wx = ev.indoor ? null : LG.weather.now(), night = !ev.indoor && LG.weather.night();
     const rows = K.simulate(st, ev, dist, ids), L = LV[ev.lvl], r = rngOf(st.comp.seed + '|reward|' + ev.id + dist);
-    const res = { key: ev.id + '|' + dist, ev: { id: ev.id, name: ev.name, lvl: ev.lvl, city: ev.city, date: ev.date, champ: ev.champ, indoor: ev.indoor, season: ev.season }, dist, rows, wx, night, pbs: [], quals: [], records: [], trophies: [], item: null, meters: 0, xp: 0, prestige: 0 };
+    const res = { key: ev.id + '|' + dist, ev: { id: ev.id, name: ev.name, lvl: ev.lvl, city: ev.city, date: ev.date, champ: ev.champ, indoor: ev.indoor, season: ev.season }, dist, rows, wx, night, pbs: [], quals: [], records: [], trophies: [], cash: 0, meters: 0, xp: 0, prestige: 0 };
     const rate = E.rate(st);
     const rec = st.comp.records;
     for (const row of rows.filter(x => x.own)) {
@@ -228,10 +241,7 @@
         const t = { name: ev.name, dist, place: row.place, season: ev.season, who: c.name, lvl: ev.lvl };
         st.comp.trophies.unshift(t); res.trophies.push(t);
       }
-      if (row.place <= 3 && !res.item && r() < L.drop) {
-        const free = LG.compItems.filter(i => !st.comp.items.includes(i.id));
-        if (free.length) { const it = pickR(r, free); st.comp.items.push(it.id); res.item = it.id; } else res.prestige += L.reward.prestige;
-      }
+      res.cash += Math.round(L.purse * ([1, 0.6, 0.4, 0.25, 0.15, 0.1, 0.07, 0.05][row.place - 1] || 0));   // Preisgeld Plätze 1–8
       // Rekorde des Teams
       const tr = rec.team[dist];
       if (!tr || row.time < tr.t) { rec.team[dist] = { t: row.time, who: c.name, ev: ev.name, season: ev.season }; res.records.push({ kind: 'Vereinsrekord', who: c.name, t: row.time, old: tr ? tr.t : null }); }
@@ -247,6 +257,7 @@
     }
     st.comp.trophies.length = Math.min(st.comp.trophies.length, 100);
     st.comp.prestige += res.prestige;
+    st.comp.cash += res.cash; st.comp.cashTotal += res.cash;
     E.earn(st, res.meters); st.xp += res.xp;
     st.comp.done[res.key] = ids;
     st.comp.results[res.key] = res;

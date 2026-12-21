@@ -26,7 +26,8 @@
   const evDist = {}, nomSel = {};
   let tgrp = 'lauf', cgrp = 'lauf', hgrp = 'lauf';   // gewählte Rubrik im Team- und Wettkampf-Tab
   const grpTabs = (act, cur, cnt) => `<div class="tabs grp">${Object.entries(LG.discGroups).map(([k, G]) => `<button class="btn ${k === cur ? '' : 'alt'}" data-act="${act}" data-id="${k}">${G.name}${cnt ? ` <small>${cnt(k)}</small>` : ''}</button>`).join('')}</div>`;
-  const inGrp = (ev, g) => ev.d.some(d => D[d].g === g);   // gewählte Disziplin / Nominierung je Wettkampf (nur Anzeige, nicht gespeichert)
+  const inGrp = (ev, g) => ev.d.some(d => D[d].g === g);
+  const ranAll = (s, ev, g) => ev.d.filter(d => D[d].g === g).every(d => K.isDone(s, ev, d));   // Philipp: gelaufene Wettkämpfe ausblenden   // gewählte Disziplin / Nominierung je Wettkampf (nur Anzeige, nicht gespeichert)
   const badge = ev => `<span class="lv" style="--lc:${LV[ev.lvl].color}">${LV[ev.lvl].short}</span>`;
   function evList(s, list, now) {
     if (!list.length) return '<p class="muted">Keine Wettkämpfe.</p>';
@@ -187,15 +188,15 @@
       h += `<dl class="stats">${row('Saison ' + wi.season, `Woche ${wi.week} · ${K.seasonName(wi.week)}`)}${row('Nächste Woche in', F.dur(K.weekLeftMs(s) / 1000))}${row('Prestige', `${F.int(c.prestige)} <small>(+${F.int(c.prestige * LG.config.prestigeBonus * 100)} % Leistung)</small>`)}${row('Wetter', wxText())}${row('Rivale', `${esc(K.RIVAL.club)} <small>(${F.int(c.rivalW)} : ${F.int(c.rivalL)} für euch)</small>`)}</dl>`;
       if (tab === 'cal') {
         h += `<p class="lead">Tippe auf einen Wettkampf, wähle bis zu ${LG.compConfig.maxOwn} ${LG.discGroups[cgrp].who} und starte. Gute Plätze bringen Kilometer, XP, Prestige und Preisgeld für den Shop.</p>`;
-        const evs = ww => K.events(s, ww).filter(e => inGrp(e, cgrp));
+        const evs = ww => K.events(s, ww).filter(e => inGrp(e, cgrp) && !ranAll(s, e, cgrp));
         h += `<h3>Diese Woche</h3>` + evList(s, evs(w), true);
         for (let k = 1; k <= 4; k++) { const ww = w + k, i2 = K.weekInfo(ww); h += `<h3>Woche ${i2.week}${i2.season !== wi.season ? ' · Saison ' + i2.season : ''} <small>in ${F.dur(K.weekStartsInMs(s, ww) / 1000)}</small></h3>` + evList(s, evs(ww), false); }
         h += `<h3>Meisterschaften Saison ${wi.season}</h3><ul class="list evs">`;
-        for (let ww = (wi.season - 1) * 52; ww < wi.season * 52; ww++) for (const ev of K.events(s, ww).filter(e => (e.champ || e.lvl === 'intl') && inGrp(e, cgrp))) {
+        for (let ww = (wi.season - 1) * 52; ww < wi.season * 52; ww++) for (const ev of K.events(s, ww).filter(e => (e.champ || e.lvl === 'intl') && inGrp(e, cgrp) && !ranAll(s, e, cgrp))) {
           const n = ev.d.filter(d => K.isDone(s, ev, d)).length;
           h += `<li class="${n === ev.d.length ? 'past' : ''}" data-act="open-ev" data-id="${esc(ev.id)}">${badge(ev)}<div><b>${esc(ev.name)}</b><span>Woche ${ev.week} · ${esc(ev.city)} · ${ev.d.filter(d => D[d].g === cgrp).map(d => D[d].name).join(', ')}</span></div><em>${n ? n + '× gestartet' : ww === w ? 'diese Woche' : 'Woche ' + ev.week}</em></li>`;
         }
-        h += `</ul><p class="muted">1 Spielwoche = ${LG.compConfig.weekHours} echte Stunden. Alle Wettkämpfe der Saison und der nächsten ${LG.compConfig.aheadWeeks} Wochen kannst du jederzeit laufen, jede Disziplin einmal. Nach jedem Rennen braucht die Person Regeneration.</p>`;
+        h += `</ul><p class="muted">1 Spielwoche = ${LG.compConfig.weekHours} echte Stunden. Alle Wettkämpfe der Saison und der nächsten ${LG.compConfig.aheadWeeks} Wochen kannst du jederzeit laufen, jede Disziplin einmal. Gelaufene Wettkämpfe werden ausgeblendet, ihre Ergebnisse stehen unter Rekorde und Pokale. Nach jedem Rennen braucht die Person Regeneration.</p>`;
       } else if (tab === 'rec') {
         const R = c.records, wk = wi.season;
         h += `<h3>Vereinsrekorde ${esc(K.club(s))}</h3>` + recList(Object.keys(D).filter(d => R.team[d]).map(d => [D[d].name, R.team[d]]));

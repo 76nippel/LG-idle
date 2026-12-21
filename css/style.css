@@ -37,7 +37,12 @@ button { font: inherit; color: inherit; }
 .btn.alt { background: var(--paper2); color: var(--ink); box-shadow: var(--frame), inset 0 -4px 0 #cdbfa6; }
 #cheer { padding-inline: 20px; }
 
-#panel { position: fixed; right: calc(env(safe-area-inset-right) + 17px); top: 96px; bottom: 90px; width: 370px; display: flex; flex-direction: column; }
+/* Tabs füllen den ganzen Bildschirm (nur die Leiste unten bleibt) */
+#panel { position: fixed; left: 0; right: 0; top: 0; bottom: calc(env(safe-area-inset-bottom) + 72px); display: flex; flex-direction: column; box-shadow: 0 4px 0 rgba(0,0,0,.28); }
+#panel > header { padding-top: calc(env(safe-area-inset-top) + 10px) !important; padding-left: calc(env(safe-area-inset-left) + 16px) !important; padding-right: calc(env(safe-area-inset-right) + 12px) !important; }
+#pbody { width: 100%; max-width: 860px; margin: 0 auto; flex: 1; }
+#gear { pointer-events: auto; min-width: 48px; padding: 8px 10px; order: 3; }
+#hud .team { margin-left: auto; }
 #panel[hidden] { display: none; }
 #panel > header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 8px 16px; background: var(--ink); color: var(--paper); }
 #panel h2 { margin: 0; font: 24px/1.1 var(--pix); }
@@ -106,7 +111,8 @@ button { font: inherit; color: inherit; }
   #dock .btn { padding: 8px 9px; font-size: 14px; }
   #cheer { padding-inline: 12px !important; }
   .pv { max-height: 110px; width: auto; }
-  #panel { left: calc(env(safe-area-inset-left) + 13px); right: calc(env(safe-area-inset-right) + 13px); width: auto; top: auto; bottom: calc(env(safe-area-inset-bottom) + 80px); max-height: 58vh; }
+  #panel { bottom: calc(env(safe-area-inset-bottom) + 66px); }
+  #hud { gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .toast, .bar i { animation: none; transition: none; } }
 
@@ -277,3 +283,7 @@ button { font: inherit; color: inherit; }
 .boxes .boxi { width: 30px; height: 26px; flex: none; background: var(--rc); box-shadow: inset 0 8px 0 rgba(0,0,0,.18), inset 13px 0 0 rgba(255,255,255,.12); position: relative; }
 .boxes .boxi::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 20px var(--pix); color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
 .boxes i { font-style: normal; }
+.help h3 { display: flex; gap: 8px; align-items: center; }
+.help h3 i { font-style: normal; background: var(--green); color: #fff; width: 26px; height: 26px; display: grid; place-items: center; flex: none; }
+.help p { margin: 4px 0 10px; }
+body:has(#panel:not([hidden])) #toasts { top: auto; bottom: calc(env(safe-area-inset-bottom) + 84px); }

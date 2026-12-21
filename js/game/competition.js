@@ -204,6 +204,13 @@
     if (dup) st.comp.cash += refund; else st.comp.items.push(it.id);
     return { item: it, dup, refund };
   };
+  // Ausrüstung direkt kaufen (teurer als eine Box)
+  K.itemPrice = it => ({ common: 1000, rare: 5000, epic: 20000, legendary: 80000, mythic: 300000 })[it.rarity] || 1e9;
+  K.buyItem = function (st, id) {
+    const it = LG.compItems.find(i => i.id === id), p = it && K.itemPrice(it);
+    if (!it || st.comp.items.includes(id) || st.comp.cash < p) return null;
+    st.comp.cash -= p; st.comp.items.push(id); return it;
+  };
   K.run = function (st, ev, dist, ids) {
     ids = [...new Set(ids)];
     const other = K.nominatedElsewhere(st, ev, dist);

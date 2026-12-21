@@ -148,9 +148,10 @@
     // ---- Wettkämpfe ----
     comp(tab = 'cal') {
       const s = st(), w = K.nowWeek(s), wi = K.weekInfo(w), c = s.comp;
-      let h = `<div class="tabs">${[['cal', 'Kalender'], ['rec', 'Rekorde'], ['box', 'Mystery-Boxen'], ['tro', 'Pokale']].map(([k, n]) => `<button class="btn ${k === tab ? '' : 'alt'}" data-act="ctab" data-id="${k}">${n}</button>`).join('')}</div>`;
+      let h = `<div class="tabs">${[['cal', 'Kalender'], ['rec', 'Rekorde'], ['tro', 'Pokale']].map(([k, n]) => `<button class="btn ${k === tab ? '' : 'alt'}" data-act="ctab" data-id="${k}">${n}</button>`).join('')}</div>`;
       h += `<dl class="stats">${row('Saison ' + wi.season, `Woche ${wi.week} · ${K.seasonName(wi.week)}`)}${row('Nächste Woche in', F.dur(K.weekLeftMs(s) / 1000))}${row('Prestige', `${F.int(c.prestige)} <small>(+${F.int(c.prestige * LG.config.prestigeBonus * 100)} % Leistung)</small>`)}${row('Wetter', wxText())}</dl>`;
       if (tab === 'cal') {
+        h += `<p class="lead">Tippe auf einen Wettkampf, wähle bis zu ${LG.compConfig.maxOwn} Läufer:innen und starte das Rennen. Gute Plätze bringen Kilometer, XP, Prestige und Preisgeld für den Shop.</p>`;
         h += `<h3>Diese Woche</h3>` + evList(s, K.events(s, w), true);
         for (let k = 1; k <= 4; k++) { const ww = w + k, i2 = K.weekInfo(ww); h += `<h3>Woche ${i2.week}${i2.season !== wi.season ? ' · Saison ' + i2.season : ''} <small>in ${F.dur(K.weekStartsInMs(s, ww) / 1000)}</small></h3>` + evList(s, K.events(s, ww), false); }
         h += `<h3>Meisterschaften Saison ${wi.season}</h3><ul class="list evs">`;
@@ -165,11 +166,6 @@
         h += `<h3>Saisonrekorde ${wk}</h3>` + recList(Object.keys(D).filter(d => R.season[wk + '|' + d]).map(d => [D[d].name, R.season[wk + '|' + d]]));
         h += `<h3>Meisterschaftsrekorde</h3>` + recList(Object.entries(R.champ).map(([k, v]) => [k.split('|')[0] + ' · ' + D[k.split('|')[1]].name, v]));
         h += `<h3>Streckenrekorde</h3>` + recList(Object.entries(R.course).map(([k, v]) => { const [n, d, hall] = k.split('|'); return [n + ' · ' + D[d].name + (hall ? ' (Halle)' : ''), v]; }));
-      } else if (tab === 'box') {
-        h += `<dl class="stats">${row('Preisgeld', `<b>${F.int(c.cash)} €</b>`)}${row('Insgesamt gewonnen', F.int(c.cashTotal) + ' €')}</dl><h3>Mystery-Boxen</h3><ul class="list boxes">`;
-        for (const b of LG.compBoxes) h += `<li style="--rc:${b.color}"><span class="boxi"></span><div><b class="rc">${esc(b.name)}</b><span>${Object.entries(b.odds).map(([k, p]) => `<i style="color:${LG.rarities[k].color}">${LG.rarities[k].name} ${p} %</i>`).join(' · ')}</span></div>${btn(F.int(b.price) + ' €', 'box', b.id, c.cash >= b.price)}</li>`;
-        h += `</ul><p class="muted">Preisgeld gibt es für die Plätze 1 bis 8, je höher der Wettkampf, desto mehr. Doppelte Ausrüstung bringt 30 % des Boxpreises zurück.</p>`;
-        h += `<h3>Ausrüstung (${c.items.length}/${LG.compItems.length}) · gilt fürs ganze Team</h3><ul class="list">${LG.compItems.map(it => `<li class="${c.items.includes(it.id) ? '' : 'locked'}" style="--rc:${LG.rarities[it.rarity].color}"><div><b class="rc">${esc(it.name)}</b><span>${esc(it.desc)} · ${LG.rarities[it.rarity].name}</span></div><em>${c.items.includes(it.id) ? 'im Besitz' : '?'}</em></li>`).join('')}</ul>`;
       } else {
         h += `<h3>Pokale (${c.trophies.length})</h3>` + (c.trophies.length ? `<ul class="list">${c.trophies.slice(0, 40).map(t => `<li><span class="medal m${t.place}">${t.place}</span><div><b>${esc(t.who)} · ${D[t.dist].name}</b><span>${esc(t.name)} · Saison ${t.season}</span></div></li>`).join('')}</ul>` : `<p class="muted">Noch keine. Pokale gibt es für Podiumsplätze bei Meisterschaften und überregionalen Wettkämpfen.</p>`);
       }
@@ -231,12 +227,36 @@
       }
       return { title: 'Ziele', body: h + '</ul>' };
     },
+    shop() {
+      const s = st(), c = s.comp;
+      let h = `<p class="lead">Mit Preisgeld aus Wettkämpfen kaufst du Mystery-Boxen oder gezielt Ausrüstung. Ausrüstung gilt für das ganze Team und macht alle schneller.</p>`;
+      h += `<dl class="stats">${row('Dein Preisgeld', `<b>${F.int(c.cash)} €</b>`)}${row('Insgesamt gewonnen', F.int(c.cashTotal) + ' €')}${row('Ausrüstung', `${c.items.length} von ${LG.compItems.length}`)}</dl><h3>Mystery-Boxen</h3><ul class="list boxes">`;
+      for (const b of LG.compBoxes) h += `<li style="--rc:${b.color}"><span class="boxi"></span><div><b class="rc">${esc(b.name)}</b><span>${Object.entries(b.odds).map(([k, p]) => `<i style="color:${LG.rarities[k].color}">${LG.rarities[k].name} ${p} %</i>`).join(' · ')}</span></div>${btn(F.int(b.price) + ' €', 'box', b.id, c.cash >= b.price)}</li>`;
+      h += `</ul><p class="muted">Doppelte Ausrüstung aus einer Box bringt 30 % des Boxpreises zurück.</p><h3>Ausrüstung direkt kaufen</h3><ul class="list">`;
+      for (const it of LG.compItems) {
+        const own = c.items.includes(it.id), pr = K.itemPrice(it);
+        h += `<li class="${own ? 'done' : ''}" style="--rc:${LG.rarities[it.rarity].color}"><div><b class="rc">${esc(it.name)}</b><span>${esc(it.desc)} · ${LG.rarities[it.rarity].name}</span></div>${own ? '<em>im Besitz</em>' : btn(F.int(pr) + ' €', 'ibuy', it.id, c.cash >= pr)}</li>`;
+      }
+      h += `</ul><p class="muted">Preisgeld gibt es für die Plätze 1 bis 8, je höher der Wettkampf, desto mehr. Direkt kaufen ist teurer als eine Box, dafür weißt du, was du bekommst.</p>`;
+      return { title: 'Shop', body: h };
+    },
+    help() {
+      const sec = [['1', 'Kilometer sammeln', 'Dein Team trainiert von selbst, auch wenn das Spiel zu ist. Oben links siehst du deine Kilometer und wie viele pro Sekunde dazukommen. Mit „Anfeuern“ gibt es einen kleinen Schub.'],
+        ['2', 'Gebäude ausbauen', 'Tippe auf ein Gebäude auf der Karte. Jede Ausbaustufe bringt mehr Kilometer pro Sekunde.'],
+        ['3', 'Team', 'Unter „Team“ holst du neue Läufer:innen und trainierst sie. Seltene Charaktere sind teurer, aber viel stärker. Wer im Team ist, läuft auf der Bahn mit.'],
+        ['4', 'Team-Level', 'Oben rechts. Es steigt mit jedem gelaufenen Meter und schaltet neue Gebäude, Seltenheiten und Wettkämpfe frei.'],
+        ['5', 'Wettkampf', 'Melde Läufer:innen für Rennen an und schau zu. Je besser die Werte, das Distanztraining und die Ausrüstung, desto schneller. Danach brauchen sie etwas Erholung.'],
+        ['6', 'Shop', 'Preisgeld aus Rennen gibst du für Mystery-Boxen oder Ausrüstung aus. Ausrüstung macht das ganze Team schneller.'],
+        ['7', 'Bahn und Trainer', 'Unter „Bahn“ (oder bei Kurt und Doris an der Ziellinie) kaufst du Ausbauten, die alles verbessern.'],
+        ['8', 'Ziele', 'Langzeitziele geben dauerhaft Bonus, dazu jeden Tag drei Aufgaben, Abzeichen und die Rangliste mit deinen Freunden.']];
+      return { title: 'So funktioniert’s', body: `<div class="help">${sec.map(([n, t, d]) => `<h3><i>${n}</i>${t}</h3><p>${d}</p>`).join('')}<p class="muted">Einstellungen, Speichern und diese Anleitung findest du über das Zahnrad oben rechts.</p><div class="buy">${btn('Los geht’s', 'hclose', '', true)}</div></div>` };
+    },
     menu() {
       const s = st();
       const h = `<dl class="stats">${row('Gesamt gelaufen', F.m(s.lifetime))}${row('Angefeuert', F.int(s.cheers) + '×')}${row('Dabei seit', new Date(s.started).toLocaleDateString('de-DE'))}</dl>
         <div class="buy col">${btn('Musik: ' + (LG.audio.opt().music ? 'an' : 'aus'), 'snd', 'music', true, 'alt')}${btn('Geräusche: ' + (LG.audio.opt().sfx ? 'an' : 'aus'), 'snd', 'sfx', true, 'alt')}${btn('Jetzt speichern', 'save', '', true, 'alt')}${btn('Spielstand als Code kopieren', 'export', '', true, 'alt')}${btn('Spielstand per Code laden', 'import', '', true, 'alt')}${btn('Code einlösen', 'redeem', '', true, 'alt')}${btn('Spielfortschritt zurücksetzen', 'reset', '', true, 'red')}</div>
         <p class="muted">Der Spielstand wird automatisch in diesem Browser gespeichert. Mit dem Code nimmst du ihn auf ein anderes Gerät mit.</p>`;
-      return { title: 'Menü', body: h };
+      return { title: 'Menü', body: `<div class="buy col">${btn('So funktioniert’s', 'help', '', true)}</div>` + h };
     }
   };
 
@@ -331,11 +351,14 @@
     else if (act === 'offx2') { g().doubleOffline(); UI.modalClose(); return; }
     else if (act === 'daily') { g().claimDaily(); UI.modalClose(); return; }
     else if (act === 'ctab') { UI.open('comp', id); return; }
+    else if (act === 'help') { UI.open('help'); return; }
+    else if (act === 'hclose') { UI.close(); return; }
+    else if (act === 'ibuy') { const it = K.buyItem(s, id); if (it) { LG.store.save(s); LG.audio.sfx('cheer'); UI.toast(`${it.name} gekauft!`, 'good'); } }
     else if (act === 'box') {
       const o = K.openBox(s, id); if (!o) return;
       const R = LG.rarities[o.item.rarity];
       LG.audio.sfx(o.item.rarity === 'common' ? 'cheer' : 'fanfare');
-      LG.store.save(s); UI.open('comp', 'box');
+      LG.store.save(s); UI.open('shop');
       UI.modal(`<div class="reveal r-${o.item.rarity}" style="--rc:${R.color};--rg:${R.glow}"><div class="rays"></div><p class="rl">${R.name}!</p><h2>${esc(o.item.name)}</h2><p>${esc(o.item.desc)} für das ganze Team.</p>${o.dup ? `<p>Hast du schon, dafür gibt es ${F.int(o.refund)} € zurück.</p>` : ''}<div class="buy">${btn('Weiter', 'mclose', '', true)}</div></div>`);
       $('mbox').classList.add('rv'); return;
     }
@@ -404,6 +427,8 @@
     $('close').addEventListener('click', () => UI.close());
     document.querySelectorAll('#dock [data-open]').forEach(b => b.addEventListener('click', () => UI.toggle(b.dataset.open)));
     $('cheer').addEventListener('click', () => g().cheer());
+    $('gear').addEventListener('click', () => UI.toggle('menu'));
+    try { if (!localStorage.getItem('lgrr-help')) { localStorage.setItem('lgrr-help', '1'); setTimeout(() => { if (!UI.current() && $('modal').hidden) UI.open('help'); }, 1500); } } catch (e) { /* privater Modus */ }
     addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('modal').hidden) UI.modalClose(); else UI.close(); } });
     LG.arena.init();
     setInterval(() => UI.refresh(), 500);

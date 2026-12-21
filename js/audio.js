@@ -116,8 +116,29 @@
   AU.hype = v => { hype = Math.max(0, Math.min(1, v)); };
   AU.opt = () => opt;
   AU.toggle = k => { opt[k] = !opt[k]; try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch (e) { } apply(); };
-  // Browser erlauben Ton erst nach einer Berührung
-  const unlock = () => { start(); if (ctx && ctx.state === 'suspended') ctx.resume(); };
-  addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
-  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
+  // Browser erlauben Ton erst nach einer Berührung. iPhone: nur in touchend/click, und der Lautlos-Schalter
+  // schaltet Web Audio stumm – ein stilles <audio>-Element stellt auf „Wiedergabe“ um (wie bei Musik-Apps).
+  let silent = null;
+  function silentWav() {
+    const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+    b.fill(128, 44);
+    let str = ''; b.forEach(x => str += String.fromCharCode(x));
+    return 'data:audio/wav;base64,' + btoa(str);
+  }
+  const unlock = () => {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    if (!silent) { silent = new Audio(silentWav()); silent.loop = true; silent.setAttribute('playsinline', ''); }
+    if (silent.paused) silent.play().catch(() => { });
+    start();
+    if (!ctx) return;
+    if (ctx.state !== 'running') ctx.resume();
+    const b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, 22050); b.connect(ctx.destination); b.start(0);   // iOS-Freischaltung
+  };
+  for (const ev of ['touchend', 'click', 'pointerup', 'keydown']) addEventListener(ev, unlock, true);
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) { ctx.suspend(); if (silent) silent.pause(); } else { ctx.resume(); if (silent) silent.play().catch(() => { }); }
+  });
 })();

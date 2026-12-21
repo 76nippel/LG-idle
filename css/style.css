@@ -319,3 +319,28 @@ h3.rh { border-left: 6px solid var(--rc); padding-left: 8px; }
 #atime em { grid-column: 1; grid-row: 2; justify-self: center; font: 54px var(--pix); font-style: normal; color: #fff; text-shadow: 0 4px 0 #1f1d1a; }
 #atime small { grid-column: 1 / -1; justify-self: center; font: 18px var(--pix); color: #fff; background: rgba(31,29,26,.75); padding: 2px 10px; }
 #atime.q-green em { color: #7fe07f; } #atime.q-yellow em { color: #ffd34a; } #atime.q-red em { color: #ff6b5a; }
+
+/* Mystery-Box öffnen */
+.bopen { position: relative; height: 300px; display: grid; place-items: center; text-align: center; overflow: hidden; cursor: pointer; }
+.bopen p { position: absolute; bottom: 34px; left: 0; right: 0; margin: 0; font: 18px var(--pix); color: var(--bc); text-shadow: 0 2px 0 #000; }
+.bopen small { position: absolute; bottom: 10px; left: 0; right: 0; opacity: .55; }
+.bopen .bx { position: relative; width: 96px; height: 84px; animation: bdrop .5s cubic-bezier(.3, 1.5, .5, 1); }
+.bopen .body { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: var(--bc); box-shadow: inset 0 -8px 0 rgba(0,0,0,.25), inset 0 0 0 4px rgba(0,0,0,.25); }
+.bopen .body::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 36px var(--pix); color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.4); }
+.bopen .lid { position: absolute; left: -6px; right: -6px; top: 0; height: 22px; background: var(--bc); box-shadow: inset 0 -6px 0 rgba(0,0,0,.3), inset 0 0 0 4px rgba(0,0,0,.25); z-index: 2; }
+.bopen .leak { position: absolute; left: 0; right: 0; top: 18px; height: 6px; background: var(--rg); opacity: 0; box-shadow: 0 0 24px 8px var(--rg); z-index: 1; }
+.bopen.shake .bx { animation: bshake .12s linear infinite; }
+.bopen.glow .bx { animation-duration: .07s; }
+.bopen.glow .leak { opacity: 1; transition: opacity .4s; }
+.bopen.open .bx { animation: none; }
+.bopen.open .lid { animation: blid .6s ease-out forwards; }
+.bopen .flash { position: absolute; inset: 0; background: radial-gradient(circle, var(--rg) 0, transparent 60%); opacity: 0; pointer-events: none; }
+.bopen.open .flash { animation: bflash .6s ease-out forwards; }
+.bopen b { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; background: var(--rg); opacity: 0; }
+.bopen.open b { animation: bpart .7s ease-out forwards; }
+@keyframes bdrop { from { transform: translateY(-260px); } }
+@keyframes bshake { 0%, 100% { transform: translate(0) rotate(0); } 25% { transform: translate(-3px, 1px) rotate(-4deg); } 75% { transform: translate(3px, -1px) rotate(4deg); } }
+@keyframes blid { to { transform: translate(60px, -220px) rotate(70deg); opacity: 0; } }
+@keyframes bflash { 30% { opacity: 1; } to { opacity: 0; transform: scale(2.5); } }
+@keyframes bpart { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } to { opacity: 0; transform: rotate(var(--a)) translateY(-150px); } }
+@media (prefers-reduced-motion: reduce) { .bopen .bx, .bopen .lid, .bopen b, .bopen .flash { animation: none !important; } }

@@ -438,10 +438,24 @@
     else if (act === 'box') {
       const o = K.openBox(s, id); if (!o) return;
       const R = LG.rarities[o.item.rarity];
-      LG.audio.sfx(o.item.rarity === 'common' ? 'cheer' : 'fanfare');
       LG.store.save(s); LG.actors.sync(s); UI.open('shop');
-      UI.modal(`<div class="reveal r-${o.item.rarity}" style="--rc:${R.color};--rg:${R.glow}"><div class="rays"></div><p class="rl">${R.name}!</p><h2>${esc(o.item.name)}</h2><p>${esc(o.item.desc)} für das ganze Team.</p>${o.dup ? `<p>Hast du schon, dafür gibt es ${F.int(o.refund)} € zurück.</p>` : ''}<div class="buy">${btn('Weiter', 'mclose', '', true)}</div></div>`);
-      $('mbox').classList.add('rv'); return;
+      const B = LG.compBoxes.find(x => x.id === id);
+      const show = () => {   // Inhalt aufdecken
+        if (!$('bopen')) return;
+        LG.audio.sfx(o.item.rarity === 'common' ? 'cheer' : 'fanfare');
+        $('mbox').innerHTML = `<div class="reveal r-${o.item.rarity}" style="--rc:${R.color};--rg:${R.glow}"><div class="rays"></div><p class="rl">${R.name}!</p><h2>${esc(o.item.name)}</h2><p>${esc(o.item.desc)} für das ganze Team.</p>${o.dup ? `<p>Hast du schon, dafür gibt es ${F.int(o.refund)} € zurück.</p>` : ''}<div class="buy">${btn('Weiter', 'mclose', '', true)}</div></div>`;
+      };
+      // Öffnungs-Animation: Box fällt rein, wackelt immer stärker, Licht in Seltenheitsfarbe dringt durch, Deckel fliegt weg
+      UI.modal(`<div id="bopen" class="bopen" style="--bc:${B.color};--rg:${R.glow}"><div class="bx"><i class="lid"></i><i class="body"></i><i class="leak"></i></div><div class="flash"></div>${'<b></b>'.repeat(14)}<p>${esc(B.name)}</p><small>Tippe zum Überspringen</small></div>`);
+      $('mbox').classList.add('rv');
+      const el = $('bopen'), T = [];
+      el.querySelectorAll('b').forEach((p, i) => p.style.setProperty('--a', (i * 360 / 14) + 'deg'));
+      T.push(setTimeout(() => { el.classList.add('shake'); LG.audio.sfx('rattle'); }, 500));
+      T.push(setTimeout(() => el.classList.add('glow'), 1300));
+      T.push(setTimeout(() => { el.classList.add('open'); LG.audio.sfx('burst'); }, 1900));
+      T.push(setTimeout(show, 2500));
+      el.addEventListener('pointerdown', () => { T.forEach(clearTimeout); show(); }, { once: true });
+      return;
     }
     else if (act === 'gtab') { UI.open('goals', id); return; }
     else if (act === 'task') { const gain = LG.extras.claimTask(s, +id); if (gain) { LG.audio.sfx('coin'); UI.toast(`Aufgabe erledigt: +${F.m(gain)}`, 'good'); LG.store.save(s); UI.hud(true); } }

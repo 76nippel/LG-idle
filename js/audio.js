@@ -133,6 +133,8 @@
     finish: t => roar(t, 0.6),
     fanfare: t => [72, 76, 79, 84, 79, 84].forEach((m, i) => tone(mtof(m), t + i * 0.13 + (i > 3 ? 0.1 : 0), i === 5 ? 0.7 : 0.16, 'square', 0.09, bus.sfx)),
     clap: t => { for (let i = 0; i < 3; i++) clap(t + i * 0.08, 0.25, bus.sfx); },
+    rattle: t => { for (let i = 0; i < 7; i++) hit(t + i * 0.1, 0.04, 700 + i * 90, 0.18 + i * 0.03, bus.sfx, 'bandpass'); },
+    burst: t => { hit(t, 0.25, 180, 0.8, bus.sfx, 'lowpass'); tone(mtof(72), t, 0.5, 'triangle', 0.07, bus.sfx, mtof(96)); },
     coin: t => { tone(mtof(84), t, 0.08, 'square', 0.06, bus.sfx); tone(mtof(91), t + 0.07, 0.14, 'square', 0.06, bus.sfx); }
   };
   AU.sfx = name => { if (ctx && opt.sfx && FX[name]) FX[name](ctx.currentTime + 0.01); };

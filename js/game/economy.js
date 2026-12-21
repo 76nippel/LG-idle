@@ -28,7 +28,7 @@
       return R.base * (0.5 * s.end + 0.3 * s.spd + 0.2 * s.con) / 10 * Math.pow(lvl, 0.85 + s.pot * 0.025) * E.milestoneMult(lvl);
     },
     cCost: (c, lvl) => Math.ceil(LG.rarityOf(c).upCost * Math.pow(C.charCostGrowth, lvl - 1)),
-    unlockCost: (st, c) => LG.rarityOf(c).unlock * Math.pow(C.sameRarityFactor, LG.members.filter(o => o.rarity === c.rarity && o.id !== 'me' && st.chars[o.id] > 0).length),
+    unlockCost: (st, c) => LG.rarityOf(c).unlock * Math.pow(C.sameRarityFactor, LG.members.filter(o => o.rarity === c.rarity && o.id !== 'me' && LG.groupOf(o) === LG.groupOf(c) && st.chars[o.id] > 0).length),
     canUnlockChar: (st, c) => !st.chars[c.id] && E.level(st) >= LG.rarityOf(c).level && st.meters >= E.unlockCost(st, c),
     unlockChar(st, c) {
       if (!E.canUnlockChar(st, c)) return false;

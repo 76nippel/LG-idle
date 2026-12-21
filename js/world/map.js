@@ -443,6 +443,24 @@
     for (let x = DIRT.x0 + 4; x < DIRT.x1 - 4; x++) { c.fillRect(x, 818 + Math.round(Math.sin(x / 9) * 2), 1, 1); c.fillRect(x, 826 + Math.round(Math.sin(x / 9) * 2), 1, 1); }
   }
 
+  // Technik-Anlagen im Innenraum: Wurfring mit Käfig, Speer-Anlauf, Hochsprungmatte, Hürden auf der Sprintgeraden
+  const TECH = { ring: [236, 246], jav: [288, 334, 246], hj: [424, 236, 16, 14], hurdles: [300, 345, 390, 435, 480, 525] };
+  function techDecor(c) {
+    const [rx, ry] = TECH.ring;
+    c.fillStyle = 'rgba(255,255,255,.35)';
+    for (let k = 6; k < 70; k += 3) for (const a of [0.35, 1.25]) c.fillRect(Math.round(rx + Math.cos(a) * k), Math.round(ry + Math.sin(a) * k), 1, 1);   // Sektor
+    disc(rx, ry, 3, (px, py) => { c.fillStyle = '#9c968a'; c.fillRect(px, py, 1, 1); });
+    c.strokeStyle = '#f4f4f0'; c.lineWidth = 1; c.beginPath(); c.arc(rx, ry, 3.5, 0, 7); c.stroke();
+    c.strokeStyle = 'rgba(30,30,30,.85)'; c.lineWidth = 1.5; c.beginPath(); c.arc(rx, ry, 7, 1.6, 0.1 + Math.PI * 2 - 0.3); c.stroke();   // Käfig, offen nach Südost
+    const [jx0, jx1, jy] = TECH.jav;
+    R(c, '#a85a44', jx0, jy - 3, jx1 - jx0, 6); R(c, '#f4f4f0', jx0, jy - 3, jx1 - jx0, 1); R(c, '#f4f4f0', jx0, jy + 2, jx1 - jx0, 1);
+    c.strokeStyle = '#f4f4f0'; c.beginPath(); c.arc(jx1 - 6, jy, 6, -0.9, 0.9); c.stroke();
+    const [hx, hy, hw, hh] = TECH.hj;
+    R(c, SHADOW, hx + 2, hy + 2, hw, hh); R(c, '#1d3f75', hx, hy, hw, hh); R(c, '#2f6fb3', hx + 1, hy + 1, hw - 2, hh - 2); R(c, '#4a8fd6', hx + 1, hy + 1, hw - 2, 1);
+    R(c, '#3a3631', hx - 2, hy - 1, 2, 2); R(c, '#3a3631', hx - 2, hy + hh - 1, 2, 2); R(c, '#f2c500', hx - 1, hy, 1, hh);
+    for (const y of TECH.hurdles) { R(c, 'rgba(0,0,0,.25)', SPR.x0 + 2, y + 2, SPR.x1 - SPR.x0 - 4, 1); R(c, '#f4f4f0', SPR.x0 + 1, y, SPR.x1 - SPR.x0 - 2, 1); for (let x = SPR.x0 + 3; x < SPR.x1 - 2; x += 5) R(c, '#1f1d1a', x, y + 1, 1, 1); }
+  }
+
   function drawBuilding(c, b, lvl) {
     rnd = mulberry(b.id.length * 97 + b.rect[0]);
     if (b.kind === 'plot') { lvl ? cottage(c, b, LG.memberOf(b)) : plotEmpty(c, b); return; }
@@ -458,6 +476,7 @@
     const cv = mk(W, H), c = cv.getContext('2d');
     c.drawImage(ground, 0, 0);
     drawDecor(c);
+    techDecor(c);
     for (const b of LG.buildings) drawBuilding(c, b, st.buildings[b.id] || 0);
     athleteHouse(c, st);
     for (const t of trees) drawTree(c, t);
@@ -492,7 +511,7 @@
   }
 
   LG.map = {
-    W, H, T, SPR, FIELD, COURT, TURF, PATHS, LIGHTS, FINISH_Y, SEG_L,
+    W, H, T, SPR, FIELD, TECH, RUNWAY, SAND, COURT, TURF, PATHS, LIGHTS, FINISH_Y, SEG_L,
     buildStatic, lanePos, laneR, perim, polyLen, polyPos, sd, mulberry, shadeHex,
     onTrackArea: (x, y) => sd(x, y) < T.rout + 2 || inR(x, y, SPR, 2),
     hitBuilding(x, y) {

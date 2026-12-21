@@ -8,7 +8,8 @@ LG.compConfig = {
   aheadWeeks: 4,       // so viele Wochen im Voraus kann man schon starten (dazu die ganze laufende Saison)
   // Regeneration nach einem Rennen in echten Minuten (×1,5 bei Meisterschaften, +25 % je höherer Ebene,
   // Vorbereitung Regeneration ×0,6, Intensiv ×1,25, hohe Consistency etwas schneller)
-  recoverMin: { '800': 20, '1500': 25, '3000': 35, '5000': 45, '10k': 60, 'hm': 90, 'cross': 60 },
+  recoverMin: { '800': 20, '1500': 25, '3000': 35, '5000': 45, '10k': 60, 'hm': 90, 'cross': 60, '60': 8, '100': 10, '200': 12, '400': 18, '110h': 12, '400h': 20, 'steeple': 35,
+    weit: 15, drei: 18, hoch: 15, stab: 18, kugel: 12, diskus: 14, speer: 15, hammer: 15 },
   // Distanztraining: Trainingsstand 1–100 je Distanz. gainPerHour wird auf die gewählten Distanzen aufgeteilt
   form: { start: 50, gainPerHour: 12, decayPerHour: 0.8, floor: 15, effect: 0.04 }   // effect: Leistung je Punkt über/unter 50
 };
@@ -21,8 +22,35 @@ LG.disciplines = {
   '5000':  { name: '5000 m',       m: 5000,  ref: 790,  surf: 'track', w: { spd: .15, end: .55, str: .15, men: .15 } },
   '10k':   { name: '10 km Straße', m: 10000, ref: 1660, surf: 'road',  w: { spd: .12, end: .58, str: .15, men: .15 } },
   'hm':    { name: 'Halbmarathon', m: 21097, ref: 3650, surf: 'road',  w: { spd: .08, end: .62, str: .15, men: .15 } },
-  'cross': { name: 'Cross 8 km',   m: 8000,  ref: 1410, surf: 'cross', w: { spd: .10, end: .50, str: .25, men: .15 } }
+  'cross': { name: 'Cross 8 km',   m: 8000,  ref: 1410, surf: 'cross', w: { spd: .10, end: .50, str: .25, men: .15 } },
+  // Sprint & Hürden (k = eigene Streuung: Zeit = ref × (1 + k × (100 − P)))
+  'steeple': { name: '3000 m Hindernis', short: '3000 H', g: 'lauf', m: 3000, ref: 485, k: 0.012, surf: 'track', hurdles: 'steeple', w: { spd: .20, end: .45, str: .20, men: .15 } },
+  '60':    { name: '60 m',         short: '60',    g: 'sprint', m: 60,  ref: 6.45,  k: 0.0048, surf: 'track', w: { spd: .65, str: .20, men: .15 } },
+  '100':   { name: '100 m',        short: '100',   g: 'sprint', m: 100, ref: 9.85,  k: 0.005,  surf: 'track', w: { spd: .60, str: .25, men: .15 } },
+  '200':   { name: '200 m',        short: '200',   g: 'sprint', m: 200, ref: 19.75, k: 0.0055, surf: 'track', w: { spd: .55, str: .20, end: .10, men: .15 } },
+  '400':   { name: '400 m',        short: '400',   g: 'sprint', m: 400, ref: 43.9,  k: 0.007,  surf: 'track', w: { spd: .45, end: .25, str: .15, men: .15 } },
+  '110h':  { name: '110 m Hürden', short: '110 H', g: 'sprint', m: 110, ref: 12.95, k: 0.0068, surf: 'track', hurdles: '110', w: { spd: .50, str: .35, men: .15 } },
+  '400h':  { name: '400 m Hürden', short: '400 H', g: 'sprint', m: 400, ref: 46.9,  k: 0.0075, surf: 'track', hurdles: '400', w: { spd: .40, end: .25, str: .20, men: .15 } },
+  // Sprung und Wurf: Weite/Höhe in Metern, höher = besser (intern als negative Zahl gespeichert, damit „kleiner = besser“ überall gilt)
+  'weit':  { name: 'Weitsprung',     short: 'Weit',   g: 'sprung', kind: 'jump',  ref: 8.45, k: 0.0095, surf: 'track', w: { spd: .50, str: .35, men: .15 } },
+  'drei':  { name: 'Dreisprung',     short: 'Drei',   g: 'sprung', kind: 'jump',  ref: 17.6, k: 0.0095, surf: 'track', w: { spd: .40, str: .45, men: .15 } },
+  'hoch':  { name: 'Hochsprung',     short: 'Hoch',   g: 'sprung', kind: 'high',  ref: 2.36, k: 0.0072, surf: 'track', w: { spd: .30, str: .55, men: .15 } },
+  'stab':  { name: 'Stabhochsprung', short: 'Stab',   g: 'sprung', kind: 'high',  ref: 6.05, k: 0.011,  surf: 'track', w: { spd: .45, str: .40, men: .15 } },
+  'kugel': { name: 'Kugelstoßen',    short: 'Kugel',  g: 'wurf',   kind: 'throw', ref: 22.5, k: 0.0135, surf: 'track', w: { str: .70, spd: .15, men: .15 } },
+  'diskus':{ name: 'Diskuswurf',     short: 'Diskus', g: 'wurf',   kind: 'throw', ref: 70,   k: 0.0135, surf: 'track', w: { str: .65, spd: .20, men: .15 } },
+  'speer': { name: 'Speerwurf',      short: 'Speer',  g: 'wurf',   kind: 'throw', ref: 89,   k: 0.012,  surf: 'track', w: { str: .55, spd: .30, men: .15 } },
+  'hammer':{ name: 'Hammerwurf',     short: 'Hammer', g: 'wurf',   kind: 'throw', ref: 81,   k: 0.0145, surf: 'track', w: { str: .70, spd: .15, men: .15 } }
 };
+for (const d of Object.values(LG.disciplines)) { d.g = d.g || 'lauf'; d.kind = d.kind || 'run'; }
+for (const [k, v] of Object.entries({ '800': '800', '1500': '1500', '3000': '3000', '5000': '5000', '10k': '10 km', hm: 'HM', cross: 'Cross' })) LG.disciplines[k].short = v;
+// Rubriken: Lauf, Sprint & Hürden, Sprung, Wurf
+LG.discGroups = {
+  lauf:   { name: 'Lauf',             who: 'Läufer:innen' },
+  sprint: { name: 'Sprint & Hürden',  who: 'Sprinter:innen' },
+  sprung: { name: 'Sprung',           who: 'Springer:innen' },
+  wurf:   { name: 'Wurf',             who: 'Werfer:innen' }
+};
+LG.isField = d => LG.disciplines[d] && LG.disciplines[d].kind !== 'run';
 
 // Wettkampfebenen. normF: Norm = Referenzzeit × normF (null = offen). fieldP: Stärke der Gegner.
 // reward: sec = Sekunden Teamleistung als Trainingspunkte für Platz 1, base = feste Trainingspunkte, xp, prestige; purse = Preisgeld in € für Platz 1 (Plätze 2–8 anteilig)
@@ -38,22 +66,22 @@ LG.compLevels = {
 
 // Feste Meisterschaften (einmal pro Saison). every: 2 = nur jede zweite Saison (odd = ungerade Saisons)
 LG.compFixed = [
-  { week: 3,  name: 'Bayerische Hallenmeisterschaften',        lvl: 'bayern',   d: ['1500', '3000'], city: 'München', indoor: true, champ: true },
-  { week: 5,  name: 'Oberpfalz-Hallenmeisterschaften',         lvl: 'regional', d: ['1500', '3000'], city: 'Regensburg', indoor: true, champ: true },
+  { week: 3,  name: 'Bayerische Hallenmeisterschaften',        lvl: 'bayern',   d: ['1500', '3000', '60', '400', 'weit', 'hoch', 'stab', 'drei', 'kugel'], city: 'München', indoor: true, champ: true },
+  { week: 5,  name: 'Oberpfalz-Hallenmeisterschaften',         lvl: 'regional', d: ['1500', '3000', '60', '200', 'weit', 'hoch', 'kugel'], city: 'Regensburg', indoor: true, champ: true },
   { week: 7,  name: 'Bayerische Crosslaufmeisterschaften',     lvl: 'bayern',   d: ['cross'], city: 'Ingolstadt', champ: true },
   { week: 10, name: 'Deutsche Crosslaufmeisterschaften',       lvl: 'deutsch',  d: ['cross'], city: 'Ohrdruf', champ: true },
   { week: 12, name: 'Internationaler Crosslauf',               lvl: 'intl',     d: ['cross'], city: 'Edinburgh' },
-  { week: 16, name: 'Oberpfalzmeisterschaften',                lvl: 'regional', d: ['800', '1500', '5000'], city: 'Regensburg', champ: true },
+  { week: 16, name: 'Oberpfalzmeisterschaften',                lvl: 'regional', d: ['800', '1500', '5000', '100', '200', '400', '110h', 'weit', 'hoch', 'kugel', 'diskus', 'speer'], city: 'Regensburg', champ: true },
   { week: 20, name: 'Bayerische Meisterschaften 5000 m',       lvl: 'bayern',   d: ['5000'], city: 'Regensburg', champ: true },
   { week: 23, name: 'Bayerische Meisterschaften 800 m',        lvl: 'bayern',   d: ['800'], city: 'Nürnberg', champ: true },
   { week: 24, name: 'Bayerische Meisterschaften 1500 m',       lvl: 'bayern',   d: ['1500'], city: 'Nürnberg', champ: true },
   { week: 26, name: 'Bayerische Meisterschaften 3000 m',       lvl: 'bayern',   d: ['3000'], city: 'Augsburg', champ: true },
-  { week: 28, name: 'Deutsche Jugendmeisterschaften',          lvl: 'deutsch',  d: ['800', '1500', '3000'], city: 'Ulm', champ: true },
-  { week: 30, name: 'Deutsche Meisterschaften',                lvl: 'deutsch',  d: ['800', '1500', '5000'], city: 'Kassel', champ: true },
-  { week: 33, name: 'Europameisterschaften',                   lvl: 'em',       d: ['800', '1500', '5000', '10k'], city: 'Lissabon', champ: true, every: 2, rem: 1 },
-  { week: 34, name: 'Weltmeisterschaften',                     lvl: 'wm',       d: ['800', '1500', '5000', '10k'], city: 'Tokio', champ: true, every: 4, rem: 2 },
-  { week: 32, name: 'Olympische Spiele',                       lvl: 'olympia',  d: ['800', '1500', '5000', '10k'], city: 'Los Angeles', champ: true, every: 4, rem: 0 },
-  { week: 9,  name: 'Hallen-Weltmeisterschaften',              lvl: 'wm',       d: ['1500', '3000'], city: 'Toruń', indoor: true, champ: true, every: 2, rem: 0 },
+  { week: 28, name: 'Deutsche Jugendmeisterschaften',          lvl: 'deutsch',  d: ['800', '1500', '3000', '100', '400', '110h', 'weit', 'hoch', 'speer', 'diskus'], city: 'Ulm', champ: true },
+  { week: 30, name: 'Deutsche Meisterschaften',                lvl: 'deutsch',  d: ['800', '1500', '5000', 'steeple', '100', '200', '400', '110h', '400h', 'weit', 'drei', 'hoch', 'stab', 'kugel', 'diskus', 'speer', 'hammer'], city: 'Kassel', champ: true },
+  { week: 33, name: 'Europameisterschaften',                   lvl: 'em',       d: ['800', '1500', '5000', '10k', 'steeple', '100', '200', '400', '110h', '400h', 'weit', 'drei', 'hoch', 'stab', 'kugel', 'diskus', 'speer', 'hammer'], city: 'Lissabon', champ: true, every: 2, rem: 1 },
+  { week: 34, name: 'Weltmeisterschaften',                     lvl: 'wm',       d: ['800', '1500', '5000', '10k', 'steeple', '100', '200', '400', '110h', '400h', 'weit', 'drei', 'hoch', 'stab', 'kugel', 'diskus', 'speer', 'hammer'], city: 'Tokio', champ: true, every: 4, rem: 2 },
+  { week: 32, name: 'Olympische Spiele',                       lvl: 'olympia',  d: ['800', '1500', '5000', '10k', 'steeple', '100', '200', '400', '110h', '400h', 'weit', 'drei', 'hoch', 'stab', 'kugel', 'diskus', 'speer', 'hammer'], city: 'Los Angeles', champ: true, every: 4, rem: 0 },
+  { week: 9,  name: 'Hallen-Weltmeisterschaften',              lvl: 'wm',       d: ['1500', '3000', '60', '400', 'weit', 'drei', 'hoch', 'stab', 'kugel'], city: 'Toruń', indoor: true, champ: true, every: 2, rem: 0 },
   { week: 11, name: 'Cross-Weltmeisterschaften',               lvl: 'wm',       d: ['cross'], city: 'Bathurst', champ: true, every: 2, rem: 1 },
   { week: 37, name: 'Halbmarathon-Weltmeisterschaften',        lvl: 'wm',       d: ['hm'], city: 'Kopenhagen', champ: true },
   { week: 38, name: 'Bayerische Halbmarathonmeisterschaften',  lvl: 'bayern',   d: ['hm'], city: 'Regensburg', champ: true },
@@ -62,6 +90,21 @@ LG.compFixed = [
   { week: 44, name: 'Bayerische Laufserie – Finale',           lvl: 'regional', d: ['10k'], city: 'Landshut' },
   { week: 50, name: 'Crosslauf-Europameisterschaften',          lvl: 'em',       d: ['cross'], city: 'Brüssel', champ: true }
 ];
+
+// Weitere Meisterschaften für Sprint, Sprung und Wurf (werden nach den Laufwettkämpfen angelegt, damit alte Spielstände passen)
+LG.compFixed2 = [
+  { week: 10, name: 'Deutsche Winterwurf-Meisterschaften',     lvl: 'deutsch',  d: ['diskus', 'speer', 'hammer'], city: 'Halle (Saale)', champ: true },
+  { week: 8,  name: 'Deutsche Hallenmeisterschaften',          lvl: 'deutsch',  d: ['60', '400', '1500', '3000', 'weit', 'drei', 'hoch', 'stab', 'kugel'], city: 'Dortmund', indoor: true, champ: true },
+  { week: 25, name: 'Bayerische Meisterschaften Sprint & Hürden', lvl: 'bayern', d: ['100', '200', '400', '110h', '400h', 'steeple'], city: 'Erding', champ: true },
+  { week: 27, name: 'Bayerische Meisterschaften Sprung',       lvl: 'bayern',   d: ['weit', 'drei', 'hoch', 'stab'], city: 'Regensburg', champ: true },
+  { week: 29, name: 'Bayerische Meisterschaften Wurf',         lvl: 'bayern',   d: ['kugel', 'diskus', 'speer', 'hammer'], city: 'Fürth', champ: true }
+];
+// Wöchentliche Wettkämpfe für Sprint, Sprung und Wurf (je Rubrik einer pro Woche)
+LG.compTemplates2 = {
+  sprint: { Winter: [{ name: 'Hallensportfest {city}', d: ['60', '200', '400'], pick: 2, indoor: true }], other: [{ name: 'Sprintermeeting {city}', d: ['100', '200', '400', '110h', '400h'], pick: 3 }, { name: 'Abendsportfest {city}', d: ['100', '200', '110h', 'steeple'], pick: 2 }] },
+  sprung: { Winter: [{ name: 'Hallen-Springermeeting {city}', d: ['weit', 'drei', 'hoch', 'stab'], pick: 2, indoor: true }], other: [{ name: 'Springermeeting {city}', d: ['weit', 'drei', 'hoch', 'stab'], pick: 2 }] },
+  wurf:   { Winter: [{ name: 'Winterwurf {city}', d: ['diskus', 'speer', 'hammer'], pick: 2 }, { name: 'Hallen-Kugelstoßen {city}', d: ['kugel'], indoor: true }], other: [{ name: 'Werfertag {city}', d: ['kugel', 'diskus', 'speer', 'hammer'], pick: 2 }] }
+};
 
 // Jahreszeiten (Spielwochen) und wöchentliche Wettkampf-Vorlagen. {city} wird ersetzt. pick = so viele Disziplinen zufällig
 LG.compSeasons = [

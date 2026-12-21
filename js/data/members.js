@@ -56,10 +56,47 @@ LG.members = [
   C_('wanyonyi',    'Emmanuel Wanyonyi',      'superstars', 9.5, 9.5, 10,  10,  10,  9.5, '#bb0000'),
   C_('kiplimo',     'Jacob Kiplimo',          'superstars', 10,  9.5, 9.5, 9.5, 9.5, 9.5, '#fcdc04'),
   C_('aregawi',     'Berihu Aregawi',         'superstars', 10,  9.5, 9.5, 9.5, 9.5, 9.5, '#078930'),
-  C_('nuguse',      'Yared Nuguse',           'superstars', 9.5, 9.5, 10,  9,   9.5, 9.5, '#bf0a30')
+  C_('nuguse',      'Yared Nuguse',           'superstars', 9.5, 9.5, 10,  9,   9.5, 9.5, '#bf0a30'),
+  C_('ruppert',     'Frederik Ruppert',       'stars', 9,   9,   8.5, 9,   9,   9,   '#c8102e'),
+  C_('bebendorf',   'Karl Bebendorf',         'stars', 9,   8.5, 8.5, 9,   8.5, 9,   '#f2c500'),
+  // ---- Sprint & Hürden, Sprung, Wurf (Philipps Wunsch 2026-12-21): Stars = deutsche Spitze, alle anderen frei erfunden ----
+  C_('ansah',       'Owen Ansah',             'stars', 5,   8.5, 10,  9,   9,   9,   '#20242c'),
+  C_('hartmann',    'Joshua Hartmann',        'stars', 5.5, 8.5, 9.5, 9,   8.5, 9,   '#c8102e'),
+  C_('bredau',      'Jean Paul Bredau',       'stars', 7,   8.5, 9,   8.5, 9,   9,   '#f2c500'),
+  C_('mordi',       'Manuel Mordi',           'stars', 5,   8.5, 9.5, 9,   9,   8.5, '#20242c'),
+  C_('agyekum',     'Emil Agyekum',           'stars', 7.5, 9,   9,   9,   9.5, 9,   '#c8102e'),
+  C_('k_stern',     'Kilian Stern',           'legendary', 4.5, 7, 8, 7, 7.5, 7, '#e8b730'),
+  C_('m_owusu',     'Malik Owusu',            'epic',  4,   6.5, 7,   6.5, 7,   6.5, '#e0703a'),
+  C_('j_roth',      'Jannik Roth',            'epic',  4.5, 7,   6.5, 6.5, 7,   6.5, '#2f6fb3'),
+  C_('n_brenner',   'Noah Brenner',           'rare',  5.5, 6,   6,   5.5, 6.5, 6,   '#2f8f5b'),
+  C_('l_weiss',     'Luca Weiß',              'rare',  6,   5.5, 5.5, 5.5, 6.5, 6,   '#f2f0ea'),
+  C_('b_kowalski',  'Ben Kowalski',           'common', 4,  4.5, 5,   4.5, 6,   5,   '#9fb3c8'),
+  C_('t_seidl',     'Tom Seidl',              'common', 4,  4,   4.5, 5,   6,   5,   '#c43c2e'),
+  C_('batz',        'Simon Batz',             'stars', 5,   8.5, 9.5, 9,   9,   8.5, '#20242c'),
+  C_('potye',       'Tobias Potye',           'stars', 5,   9,   8.5, 9.5, 8.5, 9,   '#c8102e'),
+  C_('hess',        'Max Heß',                'stars', 5,   8.5, 9,   9.5, 8.5, 9,   '#f2c500'),
+  C_('litabaehre',  'Bo Kanda Lita Baehre',   'stars', 5,   8.5, 9.5, 9,   9.5, 9,   '#20242c'),
+  C_('j_falk',      'Jonte Falk',             'legendary', 4.5, 7, 7.5, 7.5, 7.5, 7, '#7d4bb0'),
+  C_('l_frey',      'Lennard Frey',           'epic',  4,   6.5, 6.5, 7,   7,   6.5, '#1f9aa0'),
+  C_('n_berger',    'Nico Berger',            'epic',  4,   6.5, 7,   6.5, 7,   7,   '#e0703a'),
+  C_('t_kessler',   'Tim Kessler',            'rare',  4.5, 6,   6,   5.5, 6.5, 6,   '#3b3f8f'),
+  C_('e_haas',      'Erik Haas',              'rare',  4.5, 5.5, 6,   6,   6.5, 6,   '#5d7d58'),
+  C_('m_lang',      'Moritz Lang',            'common', 4,  4.5, 5,   4.5, 6,   5,   '#e8b730'),
+  C_('f_albrecht',  'Finn Albrecht',          'common', 4,  4,   4.5, 5,   6,   5,   '#d14f86'),
+  C_('weber',       'Julian Weber',           'stars', 5,   9,   9,   9,   9,   9.5, '#20242c'),
+  C_('sosna',       'Mika Sosna',             'stars', 5,   8.5, 8.5, 9.5, 9.5, 9,   '#c8102e'),
+  C_('hummel',      'Merlin Hummel',          'stars', 5,   8.5, 8.5, 9.5, 9.5, 9,   '#f2c500'),
+  C_('maihoefer',   'Eric Maihöfer',          'stars', 5,   8.5, 8,   9.5, 9,   8.5, '#20242c'),
+  C_('l_eichner',   'Lorenz Eichner',         'legendary', 4.5, 7, 6.5, 8, 7.5, 7, '#c43c2e'),
+  C_('h_riedl',     'Hannes Riedl',           'epic',  4.5, 6.5, 6.5, 7,   7,   6.5, '#2f8f5b'),
+  C_('b_kraft',     'Bastian Kraft',          'epic',  4,   6.5, 6,   7.5, 7,   6.5, '#20242c'),
+  C_('f_dorn',      'Felix Dorn',             'rare',  4.5, 6,   5,   6.5, 6.5, 6,   '#8a5530'),
+  C_('a_gruber',    'Anton Gruber',           'rare',  4.5, 5.5, 5,   6.5, 6.5, 6,   '#3d7fd6'),
+  C_('m_huber',     'Max Huber',              'common', 4,  4.5, 4,   5.5, 6,   5,   '#9a968c'),
+  C_('l_zach',      'Leon Zach',              'common', 4,  4,   5,   5,   6,   5,   '#e0703a')
 ];
 // Hauttöne der Profis (sonst gilt der Standard)
-for (const [id, skin] of [['abdilaahi', '#9a6644'], ['petros', '#8d5a3b'], ['kejelcha', '#7a4a2e'], ['cheptegei', '#6e4228'], ['wanyonyi', '#6e4228'], ['kiplimo', '#6e4228'], ['aregawi', '#7a4a2e'], ['nuguse', '#8d5a3b']]) LG.members.find(m => m.id === id).skin = skin;
+for (const [id, skin] of [['abdilaahi', '#9a6644'], ['petros', '#8d5a3b'], ['kejelcha', '#7a4a2e'], ['cheptegei', '#6e4228'], ['wanyonyi', '#6e4228'], ['kiplimo', '#6e4228'], ['aregawi', '#7a4a2e'], ['nuguse', '#8d5a3b'], ['ansah', '#7a4a2e'], ['agyekum', '#6e4228'], ['mordi', '#8d5a3b'], ['litabaehre', '#7a4a2e'], ['m_owusu', '#6e4228'], ['hartmann', '#c58b60']]) LG.members.find(m => m.id === id).skin = skin;
 
 // Distanzen (Philipps Vorgabe): alle 1500 m bis Halbmarathon + Cross, Juri und Eddie bleiben Mittelstrecke
 const ALL_D = ['1500', '3000', '5000', '10k', 'hm', 'cross'], OWN_D = {
@@ -69,13 +106,24 @@ const ALL_D = ['1500', '3000', '5000', '10k', 'hm', 'cross'], OWN_D = {
   bienenfeld: ['5000', '10k', 'hm', 'cross'], rath: ['1500', '3000', '5000', '10k'], albustin: ['1500', '3000', '5000', '10k'],
   ingebrigtsen: ['1500', '3000', '5000', 'cross'], kerr: ['1500', '3000'], kejelcha: ['3000', '5000', '10k', 'hm'], hocker: ['1500', '3000', '5000'],
   cheptegei: ['5000', '10k', 'hm', 'cross'], fisher: ['3000', '5000', '10k'], wanyonyi: ['800', '1500'], kiplimo: ['10k', 'hm', 'cross'],
-  aregawi: ['5000', '10k', 'cross'], nuguse: ['1500', '3000']
+  aregawi: ['5000', '10k', 'cross'], nuguse: ['1500', '3000'],
+  ruppert: ['steeple', '3000', '5000'], bebendorf: ['steeple', '3000'],
+  // Sprint & Hürden
+  ansah: ['60', '100', '200'], hartmann: ['100', '200'], bredau: ['200', '400'], mordi: ['60', '110h'], agyekum: ['400h', '400'],
+  k_stern: ['60', '100', '200'], m_owusu: ['100', '200'], j_roth: ['110h', '100'], n_brenner: ['200', '400'], l_weiss: ['400h', '400'], b_kowalski: ['60', '100', '200'], t_seidl: ['110h'],
+  // Sprung
+  batz: ['weit'], potye: ['hoch'], hess: ['drei', 'weit'], litabaehre: ['stab'],
+  j_falk: ['stab'], l_frey: ['hoch'], n_berger: ['drei', 'weit'], t_kessler: ['weit', 'drei'], e_haas: ['stab'], m_lang: ['weit'], f_albrecht: ['hoch'],
+  // Wurf
+  weber: ['speer'], sosna: ['diskus'], hummel: ['hammer'], maihoefer: ['kugel'],
+  l_eichner: ['kugel', 'diskus'], h_riedl: ['speer'], b_kraft: ['diskus'], f_dorn: ['diskus', 'kugel'], a_gruber: ['hammer'], m_huber: ['kugel'], l_zach: ['speer']
 };
 for (const m of LG.members) m.distances = OWN_D[m.id] || ALL_D;
 LG.members.find(m => m.id === 'paul').aura = '∞';   // Extra-Wert nur zur Anzeige, fließt in keine Rechnung ein
 
 LG.memberById = Object.fromEntries(LG.members.map(m => [m.id, m]));
 LG.allDistances = ALL_D;
+LG.groupOf = m => { const d = LG.disciplines[(m.distances || [])[0]]; return d ? d.g : 'lauf'; };   // Rubrik nach Hauptdisziplin
 LG.rarityOf = m => LG.rarities[m.rarity] || LG.rarities.common;
 LG.memberOf = b => LG.memberById[b.resident] ||
   { id: '?', name: 'Noch frei', rarity: 'common', stats: { end: 5, con: 5, spd: 5, str: 5, pot: 5, men: 5 }, specialty: '–', distance: '', motto: '', shirt: '#9a968c', shorts: '#23252b', hair: '#3a2a1c', skin: '#e3b48a', skills: [] };

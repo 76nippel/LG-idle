@@ -202,18 +202,21 @@
   const cv = () => $('acv');
 
   A.play = function (res) {
-    const ev = res.ev, dist = res.dist, sk = surfOf(dist, ev), m = D[dist].m;
+    if (LG.isField(res.dist)) return playField(res);
+    const ev = res.ev, dist = res.dist, sk = surfOf(dist, ev), m = D[dist].m, lanes = m <= 400, n = res.rows.length;
     const co = sk === 'road' || sk === 'cross' ? buildCourse(sk, ev.name) : null;
     if (co) crowd = co.fans; else { buildStatic(sk); buildCrowd(sk); }
     const r = LG.map.mulberry(5);
     const runners = res.rows.map((row, i) => {
       const own = row.own && LG.memberById[row.id], mem = own ? K.gearLook(LG.game.st, own, sk) : SP.npcMember(LG.map.mulberry(row.name.length * 977 + row.name.charCodeAt(0) * 31 + row.name.charCodeAt(1)));
       if (!own) mem.shirt = row.rival ? '#8b1d1d' : clubColor(row.club);
-      return { row, mem, fin: false, at: SP.atlas(mem), off: (i % LANES) * 0.8, off0: (i % LANES) * 0.8, d: 0, wob: r() * 6, frame: 0, fp: 0, R: own ? LG.rarityOf(own) : row.own ? LG.rarities.common : null };
+      const o0 = lanes ? i * (LANES - 0.6) / Math.max(1, n - 1) : (i % LANES) * 0.8;   // Sprint: jede:r bleibt auf der eigenen Bahn
+      return { row, mem, fin: false, at: SP.atlas(mem), off: o0, off0: o0, d: 0, wob: r() * 6, frame: 0, fp: 0, R: own ? LG.rarityOf(own) : row.own ? LG.rarities.common : null };
     });
-    const durReal = 16 + 6 * Math.log2(m / 800);
-    R = { res, ev, dist, sk, m, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, course: co, close: res.rows.length > 1 && res.rows[1].time - res.rows[0].time < 1, finCam: false, finDone: false, finHold: 0, flash: 0, slow: 1, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18 };
+    const durReal = m < 800 ? 6 + 2.5 * Math.log2(m / 50) : 16 + 6 * Math.log2(m / 800);
+    R = { res, ev, dist, sk, m, lanes, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, course: co, close: res.rows.length > 1 && res.rows[1].time - res.rows[0].time < (lanes ? 0.05 : 1), finCam: false, finDone: false, finHold: 0, flash: 0, slow: 1, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18 };
     R.startP = FIN / loopLen(laneR(0)) * R.loop - m;   // Start so legen, dass das Ziel auf der Ziellinie liegt
+    R.hurdles = hurdlesOf(D[dist].hurdles, m, R.startP);
     speed = 1; near = false; confetti = [];
     $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}${res.wx ? ' · ' + LG.weather.types[res.wx].name : ''}${res.night ? ' · Flutlicht' : ''}`;
     $('aname').textContent = `${ev.name} – ${D[dist].name}`;
@@ -226,12 +229,20 @@
   A.close = function () {
     A.open = false; R = null; $('arena').hidden = true; LG.audio.scene('lobby');
   };
+  // Hürden-Positionen (Meter ab Start). Hindernis: 4 Balken je Runde an festen Stellen der Bahn
+  function hurdlesOf(kind, m, startP) {
+    const out = [];
+    if (kind === '110') for (let i = 0; i < 10; i++) out.push(13.72 + i * 9.14);
+    else if (kind === '400') for (let i = 0; i < 10; i++) out.push(45 + i * 35);
+    else if (kind === 'steeple') for (const q of [70, 170, 270, 370]) for (let d = ((q - startP) % 400 + 400) % 400; d < m - 8; d += 400) if (d > 8) out.push(d);
+    return out;
+  }
   function clubColor(club) { let h = 0; for (const ch of club) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ['#d9d4c7', '#6c8fb5', '#b8574a', '#e3c35a', '#5d7d58', '#8b6aa8', '#2d3a4f', '#cf7c48', '#3a8fa0', '#a04a6a'][h % 10]; }
 
   function resize() {
     const c = cv(); dpr = Math.min(window.devicePixelRatio || 1, 3); vw = c.clientWidth || innerWidth; vh = c.clientHeight || innerHeight;
     c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr);
-    rot = vh > vw * 1.1 && !(R && R.course);
+    rot = vh > vw * 1.1 && !(R && (R.course || R.field));
   }
   const courseZ = () => Math.max(2, Math.min(vw, vh) / 190);
   const fitZ = () => Math.min(vw / CW, (vh - 70) / CH);   // ganze Strecke sichtbar
@@ -257,6 +268,7 @@
     if (!R) return;
     const c = cv().getContext('2d');
     if (vw !== cv().clientWidth || vh !== cv().clientHeight) resize();
+    if (R.field) return fieldFrame(c, dt);
     // Uhr
     if (R.t < 0) { R.t += dt; if (R.t >= 0) LG.audio.sfx('gun'); }
     else if (!R.shown) R.t += dt * R.k * speed * R.slow;
@@ -279,6 +291,7 @@
     }
     const order = R.runners.slice().sort((a, b) => b.d - a.d);
     order.forEach((rn, i) => {
+      if (R.lanes) { rn.off = rn.off0; return; }
       let target = rn.d < 100 ? rn.off0 * Math.max(0, 1 - rn.d / 100) : 0;
       for (let j = 0; j < i; j++) { const o = order[j]; if (o.d - rn.d < 4.5 && Math.abs(o.off - target) < 0.9) target = Math.min(3.5, o.off + 1); }
       if (rn.d >= R.m) target = Math.min(5, rn.off0 * 0.6 + 1);
@@ -286,7 +299,7 @@
     });
     // Zielkamera: kurz vor dem Ziel steht die Kamera wie ein:e Zuschauer:in an der Ziellinie, bei knappem Ausgang in Zeitlupe
     if (!R.finDone && !R.shown && R.t > 0) {
-      if (!R.finCam && order[0].d > R.m - (R.course ? 70 : 45)) R.finCam = true;
+      if (!R.finCam && order[0].d > R.m - (R.course ? 70 : Math.min(45, R.m * 0.3))) R.finCam = true;
       if (R.finCam && order[Math.min(2, order.length - 1)].d >= R.m && (R.finHold += dt) > 1.2) { R.finCam = false; R.finDone = true; }
     }
     R.slow = R.finCam ? (R.close ? 0.3 : 0.55) : 1;
@@ -324,12 +337,19 @@
       c.fillStyle = '#e3b48a'; c.fillRect(p.x, p.y - 1 - jump, 2, 1);
       if (p.fan && jump) { c.fillStyle = '#4f8a3a'; c.fillRect(p.x + 2, p.y - 4, 3, 2); }
     }
+    // Hürden bzw. Hindernisbalken quer über die Bahnen
+    for (const hd of R.hurdles) {
+      const a = posOf({ d: hd, off: 0 }), b = posOf({ d: hd, off: LANES - 0.4 });
+      c.strokeStyle = '#f3ecdf'; c.lineWidth = D[R.dist].hurdles === 'steeple' ? 1.6 : 0.9; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+      c.fillStyle = '#1f1d1a'; c.fillRect(a.x - 0.5, a.y - 0.5, 1, 1); c.fillRect(b.x - 0.5, b.y - 0.5, 1, 1);
+    }
     // Läufer:innen (hinten zuerst, eigene obenauf)
     const drawList = R.runners.slice().sort((a, b) => (a.row.own - b.row.own) || (a.d - b.d));
     for (const rn of drawList) {
       const p = posOf(rn);
       if (rn.R && rn.R.order >= 1) { c.fillStyle = rn.R.glow; c.globalAlpha = 0.55; c.fillRect(Math.round(p.x) - 4, Math.round(p.y) + 3, 8, 2); c.globalAlpha = 1; }
-      SP.draw(c, rn.at, p.x, p.y, p.a, rn.d >= R.m + 13.5 ? 1 : Math.floor(rn.fp) & 3);
+      let lift = 0; for (const hd of R.hurdles) { const q = Math.abs(rn.d - hd); if (q < 1.6) lift = Math.max(lift, 2.2 * Math.cos(q / 1.6 * Math.PI / 2)); }
+      SP.draw(c, rn.at, p.x, p.y - lift, p.a, rn.d >= R.m + 13.5 ? 1 : Math.floor(rn.fp) & 3);
     }
     // Licht bei Abendrennen und in der Halle
     if (R.evening || R.sk === 'indoor') {
@@ -384,7 +404,7 @@
     c.font = `${Math.round(h * 0.42)}px "Jersey 10", monospace`; c.fillStyle = '#ffb02e'; c.fillText(clock, x + w / 2, y + h * 0.34);
     const left = Math.max(0, R.m - lead.d), laps = Math.ceil(left / R.loop - 0.001);
     c.font = `${Math.round(h * 0.26)}px "Jersey 10", monospace`; c.fillStyle = '#7fe07f';
-    c.fillText(left <= 0 ? 'ZIEL' : laps > 1 ? `noch ${laps} Rd.` : 'letzte Runde', x + w / 2, y + h * 0.75);
+    c.fillText(left <= 0 ? 'ZIEL' : R.lanes ? `noch ${Math.ceil(left)} m` : laps > 1 ? `noch ${laps} Rd.` : 'letzte Runde', x + w / 2, y + h * 0.75);
   }
 
   function rank(order, t) {
@@ -394,6 +414,180 @@
       const g = fin ? K.fmt(rn.row.time) : i === 0 ? `${Math.round(Math.min(rn.d, R.m))} m` : `+${(gap / Math.max(1, rn.d / Math.max(t, 1))).toFixed(1).replace('.', ',')} s`;
       return `<li class="${rn.row.own ? 'own' : rn.row.rival ? 'riv' : ''}"${rn.row.own ? ` style="--rc:${rn.R.color}"` : ''}><b>${i + 1}</b><span>${esc(rn.row.name)}</span><em>${g}</em></li>`;
     }).join('');
+  }
+
+  // ---------- Sprung und Wurf: Versuche im Innenraum, Kamera folgt Athlet:in bzw. Gerät ----------
+  // h = Weit/Drei (Anlauf, Brett, Grube), v = Hoch/Stab (Latte, Matte), t = Wurf (Ring, Sektor). s = Weltpixel je Meter
+  const FG = {
+    weit:  { t: 'h', x0: 150, board: 296, s: 5 },
+    drei:  { t: 'h', x0: 120, board: 250, s: 5 },
+    hoch:  { t: 'v', x0: 250, bar: 300 },
+    stab:  { t: 'v', x0: 140, bar: 300 },
+    kugel: { t: 't', x0: 124, s: 8,   lift: 6,  sec: 0.3 },
+    diskus:{ t: 't', x0: 116, s: 3.3, lift: 12, sec: 0.3, cage: true },
+    hammer:{ t: 't', x0: 116, s: 3,   lift: 14, sec: 0.3, cage: true },
+    speer: { t: 't', x0: 138, s: 2.4, lift: 18, sec: 0.24, run: true }
+  };
+  const fieldStatics = {};
+  function buildField(dist, indoor) {
+    const key = dist + (indoor ? '|h' : ''); if (fieldStatics[key]) return fieldStatics[key];
+    const base = buildStatic(indoor ? 'indoor' : 'track'), cv = document.createElement('canvas'); cv.width = AW; cv.height = AH;
+    const c = cv.getContext('2d'), g = FG[dist], Rr = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    c.drawImage(base, 0, 0);
+    const tr = indoor ? '#3f6fae' : '#b4553f';
+    if (g.t === 'h') {
+      Rr(tr, g.x0, cy - 3, g.board - g.x0 + 2, 7); Rr('#f3ecdf', g.x0, cy - 4, g.board - g.x0 + 2, 1); Rr('#f3ecdf', g.x0, cy + 4, g.board - g.x0 + 2, 1);
+      if (dist === 'drei') Rr(tr, g.board, cy - 3, 290 - g.board, 7);
+      Rr('#c9b27a', 289, cy - 9, 62, 19); Rr('#e3cf94', 290, cy - 8, 60, 17);
+      for (let i = 0; i < 40; i++) Rr('#d6bf84', 290 + (i * 37) % 59, cy - 8 + (i * 13) % 16, 1, 1);
+      Rr('#ffffff', g.board, cy - 3, 2, 7);
+      for (let mtr = 5; mtr <= 10; mtr++) { const x = g.board + (dist === 'drei' ? mtr + 7 : mtr) * g.s; if (x < 350) Rr('rgba(255,255,255,.5)', Math.round(x), cy + 9, 1, 2); }
+    } else if (g.t === 'v') {
+      if (dist === 'hoch') { c.fillStyle = tr; c.beginPath(); c.moveTo(300, cy); c.arc(300, cy, 62, Math.PI * 0.62, Math.PI * 1.38); c.closePath(); c.fill(); }
+      else { Rr(tr, g.x0, cy - 3, 300 - g.x0, 7); Rr('#f3ecdf', g.x0, cy - 4, 300 - g.x0, 1); Rr('#f3ecdf', g.x0, cy + 4, 300 - g.x0, 1); Rr('#6a6660', 296, cy - 1, 3, 3); }
+      Rr('#1d3f75', 301, cy - 15, 24, 31); Rr('#2f6fb3', 302, cy - 14, 22, 29); Rr('#3d82cc', 302, cy - 14, 22, 2);
+      Rr('#3a3631', 299, cy - 17, 2, 3); Rr('#3a3631', 299, cy + 15, 2, 3);
+    } else {
+      const x0 = g.x0, a = g.sec, far = 372;
+      if (g.run) { Rr(tr, 92, cy - 3, x0 - 92, 7); Rr('#f3ecdf', 92, cy - 4, x0 - 92, 1); Rr('#f3ecdf', 92, cy + 4, x0 - 92, 1); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.beginPath(); c.arc(x0 - 10, cy, 10, -0.6, 0.6); c.stroke(); }
+      else { c.fillStyle = '#9c968a'; c.beginPath(); c.arc(x0, cy, 5, 0, 7); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.beginPath(); c.arc(x0, cy, 5, 0, 7); c.stroke(); }
+      c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1;
+      for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(x0, cy); c.lineTo(x0 + Math.cos(a) * (far - x0), cy + sg * Math.sin(a) * (far - x0)); c.stroke(); }
+      const step = dist === 'kugel' ? 2 : 10;
+      c.strokeStyle = 'rgba(255,255,255,.35)';
+      for (let mtr = step; x0 + mtr * g.s < far - 4; mtr += step) { c.beginPath(); c.arc(x0, cy, mtr * g.s, -a, a); c.stroke(); }
+      if (g.cage) { c.strokeStyle = '#3a3631'; c.lineWidth = 1.5; c.beginPath(); c.arc(x0, cy, 10, 0.75, Math.PI * 2 - 0.75); c.stroke(); }
+    }
+    return (fieldStatics[key] = cv);
+  }
+
+  function playField(res) {
+    const ev = res.ev, dist = res.dist, g = FG[dist], rnd = LG.map.mulberry(hashStr(res.key + '|att'));
+    buildStatic(ev.indoor ? 'indoor' : 'track'); buildCrowd('track');
+    // Reihenfolge wie im echten Wettkampf: schwächste Bestleistung zuerst
+    const runners = res.rows.map((row) => {
+      const own = row.own && LG.memberById[row.id], mem = own ? K.gearLook(LG.game.st, own, 'track') : SP.npcMember(LG.map.mulberry(row.name.length * 977 + row.name.charCodeAt(0) * 31 + row.name.charCodeAt(1)));
+      if (!own) mem.shirt = row.rival ? '#8b1d1d' : clubColor(row.club);
+      const best = -row.time, bi = Math.floor(rnd() * 3), att = [0, 1, 2].map(k => (k === bi ? best : rnd() < (g.t === 'v' ? 0.28 : 0.18) ? null : Math.round(best * (0.9 + rnd() * 0.09) * 100) / 100));
+      return { row, mem, at: SP.atlas(mem), att, cur: 0, R: own ? LG.rarityOf(own) : row.own ? LG.rarities.common : null, ang: (rnd() - 0.5) * 2 * (g.sec || 0) * 0.7, marks: [] };
+    }).sort((a, b) => (b.row.pbBefore || 0) - (a.row.pbBefore || 0));
+    const seq = [];
+    let T = 0;
+    for (let k = 0; k < 3; k++) for (const rn of runners) { const dur = rn.row.own || k === 2 ? 2.6 : 1.1; seq.push({ rn, k, t0: T, dur, mark: rn.att[k] }); T += dur + 0.25; }
+    R = { res, ev, dist, field: true, g, runners, seq, t: -1.2, end: T, shown: false, done: 0, evening: res.night || ev.time && parseInt(ev.time, 10) >= 18, sk: ev.indoor ? 'indoor' : 'track', cv: buildField(dist, ev.indoor) };
+    speed = 1; near = false; confetti = [];
+    $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}${res.wx ? ' · ' + LG.weather.types[res.wx].name : ''}${res.night ? ' · Flutlicht' : ''}`;
+    $('aname').textContent = `${ev.name} – ${D[dist].name}`;
+    $('ares').hidden = true; $('ares').innerHTML = ''; $('arank').hidden = false; $('anext').hidden = true; $('acount').hidden = true;
+    $('arena').hidden = false; A.open = true;
+    resize(); setSpeedBtns(); cam = { x: g.x0 + 40, y: cy, z: fieldZ() };
+    LG.ui.close(); LG.audio.scene('race');
+  }
+  const fieldZ = () => Math.max(1, Math.min(vw / 170, (vh - 150) / 90));
+  const lerp = (a, b, f) => a + (b - a) * Math.max(0, Math.min(1, f));
+  // Stand eines Versuchs: Position der Person, Höhe über dem Boden, Gerät, gelandet?
+  function attemptState(a, u) {
+    const g = R.g, d = R.dist, m = a.mark, ok = m != null;
+    const st = { x: 0, y: cy, a: 0, lift: 0, frame: Math.floor(u * 30) & 3, imp: null, landed: u > 0.82 };
+    if (g.t === 'h') {
+      const land = g.board + (ok ? m : -R.res.rows[0].time * 0.9) * g.s;
+      if (u < 0.55) st.x = lerp(g.x0 + 4, g.board, u / 0.55);
+      else if (u < 0.82) {
+        const f = (u - 0.55) / 0.27; st.x = lerp(g.board, land, f);
+        st.lift = d === 'drei' ? (f < 0.32 ? 3 * Math.sin(f / 0.32 * Math.PI) : f < 0.6 ? 3 * Math.sin((f - 0.32) / 0.28 * Math.PI) : 6 * Math.sin((f - 0.6) / 0.4 * Math.PI)) : 7 * Math.sin(f * Math.PI);
+      } else { st.x = land; st.frame = 1; }
+    } else if (g.t === 'v') {
+      if (u < 0.55) { const f = u / 0.55; if (d === 'hoch') { st.x = lerp(250, 296, f); st.y = cy + 32 * (1 - f) * (1 - f); st.a = -0.6 * (1 - f); } else st.x = lerp(g.x0 + 4, 294, f); }
+      else if (u < 0.8) { const f = (u - 0.55) / 0.25; st.x = lerp(296, 312, f); st.lift = (d === 'stab' ? 18 : 10) * Math.sin(f * Math.PI); st.frame = 1; }
+      else { st.x = 312; st.frame = 1; }
+      if (d === 'stab' && u < 0.8) st.pole = true;
+    } else {
+      const land = { x: g.x0 + Math.cos(a.rn.ang) * (ok ? m : 0.6 * -a.rn.row.time) * g.s, y: cy + Math.sin(a.rn.ang) * (ok ? m : 0.6 * -a.rn.row.time) * g.s };
+      if (g.run) { st.x = u < 0.5 ? lerp(98, g.x0 - 4, u / 0.5) : g.x0 - 4; }
+      else { st.x = g.x0; st.a = u < 0.5 ? u * 2 * Math.PI * 5 : 0; if (u >= 0.5) st.frame = 1; }
+      if (u < 0.5) st.imp = { x: st.x + (R.dist === 'hammer' ? Math.cos(st.a) * 5 : 2), y: cy + (R.dist === 'hammer' ? Math.sin(st.a) * 5 : 0), lift: 1 };
+      else if (u < 0.82) { const f = (u - 0.5) / 0.32; st.imp = { x: lerp(st.x, land.x, f), y: lerp(cy, land.y, f), lift: 1 + R.g.lift * Math.sin(f * Math.PI) }; }
+      else st.imp = { x: land.x, y: land.y, lift: 0 };
+      st.land = land;
+    }
+    return st;
+  }
+  function fieldFrame(c, dt) {
+    if (!R.shown) R.t += dt * speed;
+    const t = R.t, g = R.g;
+    // aktueller Versuch
+    let a = R.seq.find(q => t >= q.t0 && t < q.t0 + q.dur + 0.25) || null;
+    while (R.done < R.seq.length && t >= R.seq[R.done].t0 + R.seq[R.done].dur * 0.82) {   // Versuch gelandet: Weite zählt
+      const q = R.seq[R.done++], rn = q.rn;
+      rn.cur = Math.max(rn.cur, q.mark || 0);
+      if (q.mark && g.t === 't') rn.marks.push(attemptState(q, 1).land);
+      const lead = Math.max(...R.runners.map(x => x.cur));
+      if (q.mark != null && t - q.t0 - q.dur * 0.82 < 0.5) LG.audio.sfx(rn.row.own || q.mark >= lead ? 'roar' : 'finish');   // nicht beim Überspringen
+    }
+    if (!R.shown && t > R.end + 1) { R.shown = true; $('anext').hidden = false; }
+    const u = a ? Math.min(1, (t - a.t0) / a.dur) : 1, sa = a ? attemptState(a, u) : null;
+    // Kamera: Athlet:in bzw. fliegendes Gerät
+    const z = fieldZ(), hw = vw / 2 / z;
+    let fx = sa ? (sa.imp && u >= 0.5 ? sa.imp.x : sa.x) : cx; if (g.t === 'v') fx = Math.max(fx, 270);
+    fx = Math.max(hw, Math.min(AW - hw, fx));
+    const k = 1 - Math.pow(0.03, dt);
+    cam.x += (fx - cam.x) * k; cam.y += (cy - cam.y) * k; cam.z += (z - cam.z) * k;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = R.sk === 'indoor' ? '#1b1b22' : '#3f5a33'; c.fillRect(0, 0, cv().width, cv().height);
+    const o = l2s(0, 0), zz = cam.z * dpr;
+    c.setTransform(zz, 0, 0, zz, o.x * dpr, o.y * dpr); c.imageSmoothingEnabled = false;
+    c.drawImage(R.cv, 0, 0);
+    const now = performance.now() / 1000, hype = a ? (a.k === 2 ? 0.9 : 0.45) : 0.3;
+    LG.audio.hype(hype);
+    for (const p of crowd) { const j = Math.sin(now * 9 + p.ph) > 1 - hype * 1.4 ? 1 : 0; c.fillStyle = p.c; c.fillRect(p.x, p.y - j, 2, 2); c.fillStyle = '#e3b48a'; c.fillRect(p.x, p.y - 1 - j, 2, 1); }
+    // Markierungen der bisherigen Würfe
+    for (const rn of R.runners) for (const mk of rn.marks) { c.fillStyle = rn.mem.shirt; c.fillRect(Math.round(mk.x), Math.round(mk.y) - 3, 1, 3); c.fillRect(Math.round(mk.x) + 1, Math.round(mk.y) - 3, 2, 2); }
+    // Latte (Hoch/Stab): fällt bei ungültigem Versuch
+    if (g.t === 'v') {
+      const fall = a && a.mark == null && u > 0.7;
+      c.strokeStyle = '#f2c500'; c.lineWidth = 1; c.beginPath(); c.moveTo(300, cy - 15); c.lineTo(fall ? 304 : 300, fall ? cy + 12 : cy + 15); c.stroke();
+    }
+    // Wartende am Rand
+    const wait = R.runners.filter(rn => !a || rn !== a.rn);
+    wait.forEach((rn, i) => SP.draw(c, rn.at, (g.t === 't' ? 150 : 170) + (i % 13) * 9, cy + 44 + Math.floor(i / 13) * 9, -Math.PI / 2, 1));
+    if (sa) {
+      if (sa.pole) { c.strokeStyle = '#d8d4c7'; c.lineWidth = 1; c.beginPath(); c.moveTo(sa.x, sa.y - sa.lift); c.lineTo(u < 0.55 ? sa.x + 12 : 297, u < 0.55 ? sa.y - 1 : cy); c.stroke(); }
+      SP.draw(c, a.rn.at, sa.x, sa.y - sa.lift, sa.a, sa.frame);
+      if (sa.imp) {
+        const p = sa.imp, ix = Math.round(p.x), iy = Math.round(p.y - p.lift);
+        if (p.lift > 1) { c.fillStyle = 'rgba(15,25,12,.35)'; c.fillRect(Math.round(p.x) - 1, Math.round(p.y), 3, 1); }
+        if (R.dist === 'speer') { c.strokeStyle = '#e8e2d4'; c.lineWidth = 1; c.beginPath(); c.moveTo(ix - 3, iy + 1); c.lineTo(ix + 3, iy - 1); c.stroke(); }
+        else { c.fillStyle = R.dist === 'diskus' ? '#c9a466' : '#4a4740'; c.fillRect(ix - 1, iy - 1, R.dist === 'diskus' ? 3 : 2, 2); }
+        if (R.dist === 'hammer' && u < 0.5) { c.strokeStyle = 'rgba(40,40,40,.7)'; c.beginPath(); c.moveTo(sa.x, sa.y); c.lineTo(ix, iy); c.stroke(); }
+      }
+    }
+    if (R.evening || R.sk === 'indoor') { c.fillStyle = 'rgba(14,20,48,.3)'; c.fillRect(0, 0, AW, AH); }
+    // Bildschirm-Ebene: Namensschild, Anzeigetafel, Konfetti
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.textAlign = 'center'; c.textBaseline = 'bottom'; c.font = `${Math.max(14, Math.min(18, cam.z * 5))}px "Jersey 10", system-ui, sans-serif`;
+    if (sa) {
+      const s2 = l2s(sa.x, sa.y - sa.lift), rn = a.rn, label = rn.row.own ? rn.row.name : (rn.row.rival ? 'Rivale ' : '') + rn.row.name.split(' ').pop(), w = c.measureText(label).width + 8, y = s2.y - cam.z * 7;
+      c.fillStyle = rn.row.own ? rn.R.color : rn.row.rival ? '#8b1d1d' : 'rgba(31,29,26,.8)'; c.fillRect(Math.round(s2.x - w / 2), Math.round(y - 16), Math.round(w), 16);
+      c.fillStyle = '#fff'; c.fillText(label, s2.x, y - 1);
+    }
+    const W2 = 120, H2 = 58, x = Math.round(vw - W2 - 14), y = Math.round(vh - H2 - 96);
+    c.fillStyle = '#1f1d1a'; c.fillRect(x - 3, y - 3, W2 + 6, H2 + 6); c.fillStyle = '#0d0c0b'; c.fillRect(x, y, W2, H2);
+    c.textBaseline = 'middle'; c.font = `24px "Jersey 10", monospace`;
+    const shown = a && u >= 0.82, big = !a ? 'ENDE' : shown ? (a.mark == null ? 'X  ungültig' : K.fmt(-a.mark)) : `${a.k + 1}. Versuch`;
+    c.fillStyle = shown && a.mark == null ? '#ff6b5a' : '#ffb02e'; c.fillText(big, x + W2 / 2, y + H2 * 0.36);
+    c.font = `15px "Jersey 10", monospace`; c.fillStyle = '#7fe07f';
+    c.fillText(a ? (g.t === 'v' && !shown ? `Latte ${K.fmt(-(a.mark || a.rn.cur || -a.rn.row.time * 0.95))}` : `Runde ${a.k + 1} von 3`) : 'alle Versuche', x + W2 / 2, y + H2 * 0.76);
+    if (R.res.wx) LG.weather.draw(c, vw, vh, dt, R.res.wx);
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const q = confetti[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 140 * dt;
+      if (q.y > vh + 20) { confetti.splice(i, 1); continue; }
+      c.fillStyle = q.c; c.fillRect(Math.round(q.x), Math.round(q.y), 6, Math.abs(Math.sin(q.t * 8)) * 6 + 2);
+    }
+    if (performance.now() - rankT > 200 && !R.shown) {
+      rankT = performance.now();
+      const order = R.runners.slice().sort((p, q) => q.cur - p.cur), show = order.filter((rn, i) => i < 5 || rn.row.own);
+      $('arank').innerHTML = show.map(rn => `<li class="${rn.row.own ? 'own' : rn.row.rival ? 'riv' : ''}"${rn.row.own ? ` style="--rc:${rn.R.color}"` : ''}><b>${order.indexOf(rn) + 1}</b><span>${esc(rn.row.name)}</span><em>${rn.cur ? K.fmt(-rn.cur) : '–'}</em></li>`).join('');
+    }
   }
 
   // Podium: Plätze 1–3 mit Name und Verein, danach alle Platzierungen
@@ -417,15 +611,16 @@
     $('arank').hidden = true;
     let h = '';
     if (best.place <= 3) h += `<div class="cele p${best.place}"><b>${best.place === 1 ? (res.ev.champ ? 'MEISTER:IN!' : 'SIEG!') : best.place === 2 ? 'SILBER!' : 'BRONZE!'}</b><span>${esc(best.name)} · Platz ${best.place}</span></div>`;
-    for (const p of res.pbs) h += `<div class="bn pb"><b>NEUE BESTZEIT!</b> ${esc(p.name)} · ${D[res.dist].name} <strong>${K.fmt(p.time)}</strong>${p.old ? `<small>Alte PB ${K.fmt(p.old)} · Verbesserung −${(p.old - p.time).toFixed(2).replace('.', ',')} s</small>` : '<small>Erste Zeit über diese Distanz</small>'}</div>`;
+    const fld = LG.isField(res.dist);
+    for (const p of res.pbs) h += `<div class="bn pb"><b>${fld ? 'NEUE BESTLEISTUNG!' : 'NEUE BESTZEIT!'}</b> ${esc(p.name)} · ${D[res.dist].name} <strong>${K.fmt(p.time)}</strong>${p.old ? `<small>Alte PB ${K.fmt(p.old)} · Verbesserung ${fld ? '+' : '−'}${(p.old - p.time).toFixed(2).replace('.', ',')} ${fld ? 'm' : 's'}</small>` : `<small>${fld ? 'Erste Leistung in dieser Disziplin' : 'Erste Zeit über diese Distanz'}</small>`}</div>`;
     for (const q of res.quals) h += `<div class="bn q"><b>NORM GEKNACKT</b> ${esc(q.name)} darf jetzt bei <strong>${LV[q.lvl].name}</strong> über ${D[q.dist].name} starten.</div>`;
     for (const r of res.records) h += `<div class="bn rec"><b>${esc(r.kind.toUpperCase())}</b> ${esc(r.who)} ${K.fmt(r.t)}${r.old ? ` <small>vorher ${K.fmt(r.old)}</small>` : ''}</div>`;
     if (res.rival) h += res.rival.win ? `<div class="bn q"><b>RIVALE GESCHLAGEN</b> ${esc(res.rival.name)} (${esc(K.RIVAL.club)}) wurde nur ${res.rival.place}. Bonus: +50 % Preisgeld und Extra-Prestige.</div>` : `<div class="bn rec"><b>RIVALE VORN</b> ${esc(res.rival.name)} (${esc(K.RIVAL.club)}) war mit Platz ${res.rival.place} vor euch. Nächstes Mal!</div>`;
     for (const tr of res.trophies) h += `<div class="bn tro"><b>POKAL</b> ${esc(tr.who)}: Platz ${tr.place} · ${esc(tr.name)}</div>`;
     if (res.cash) h += `<div class="bn item" style="--rc:#e2b23c"><b>PREISGELD +${LG.fmt.int(res.cash)} €</b> Jetzt ${LG.fmt.int(LG.game.st.comp.cash)} € für Mystery-Boxen im Shop</div>`;
     h += `<p class="rew">Belohnung: <b>+${LG.fmt.m(res.meters)}</b> · <b>+${LG.fmt.int(res.xp)} XP</b> · <b>+${res.prestige} Prestige</b></p>`;
-    h += `<div class="tbl"><table><thead><tr><th>Pl.</th><th>Name</th><th>Verein</th><th>Zeit</th><th>PB</th><th>Rückst.</th></tr></thead><tbody>`;
-    for (const x of res.rows) h += `<tr class="${x.own ? 'own' : x.rival ? 'riv' : ''}"><td>${x.place}</td><td>${esc(x.name)}</td><td>${esc(x.club)}</td><td>${K.fmt(x.time)}${x.isPb ? ' <i>PB</i>' : ''}</td><td>${K.fmt(x.pb)}</td><td>${x.gap ? '+' + x.gap.toFixed(2).replace('.', ',') : '–'}</td></tr>`;
+    h += `<div class="tbl"><table><thead><tr><th>Pl.</th><th>Name</th><th>Verein</th><th>${fld ? 'Leistung' : 'Zeit'}</th><th>PB</th><th>Rückst.</th></tr></thead><tbody>`;
+    for (const x of res.rows) h += `<tr class="${x.own ? 'own' : x.rival ? 'riv' : ''}"><td>${x.place}</td><td>${esc(x.name)}</td><td>${esc(x.club)}</td><td>${K.fmt(x.time)}${x.isPb ? ' <i>PB</i>' : ''}</td><td>${K.fmt(x.pb)}</td><td>${x.gap ? (fld ? '−' : '+') + x.gap.toFixed(2).replace('.', ',') + (fld ? ' m' : '') : '–'}</td></tr>`;
     h += `</tbody></table></div><div class="buy"><button class="btn alt" data-ar="replay">Nochmal ansehen</button><button class="btn" data-ar="back">Zurück</button></div>`;
     $('ares').innerHTML = `<h2>Ergebnis ${esc(D[res.dist].name)}</h2>` + h;
     $('ares').hidden = false; $('ares').scrollTop = 0;
@@ -451,7 +646,7 @@
     acv.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = pd(e.touches); }, { passive: true });
     acv.addEventListener('touchmove', e => { if (!R || !R.course || e.touches.length !== 2 || !pinch) return; e.preventDefault(); const d = pd(e.touches); setCz(cz * d / pinch); pinch = d; }, { passive: false });
     acv.addEventListener('touchend', () => { pinch = 0; });
-    $('askip').addEventListener('click', () => { if (R && !R.shown) R.t = R.end + 2.01; });
+    $('askip').addEventListener('click', () => { if (R && !R.shown) R.t = R.end + 2.01; });   // auch bei Sprung/Wurf: alle Versuche sofort
     $('anext').addEventListener('click', () => { if (R) showPodium(); });
     $('ares').addEventListener('click', e => {
       const b = e.target.closest('[data-ar]'); if (!b || !R) return;

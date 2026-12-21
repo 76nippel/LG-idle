@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; }
 
 #modal { position: fixed; inset: 0; background: rgba(20, 18, 14, .55); display: grid; place-items: center; padding: 20px; }
 #modal[hidden] { display: none; }
-#mbox { width: min(420px, 100%); padding: 18px 20px 16px; }
+#mbox { width: min(420px, 100%); padding: 18px 20px 16px; max-height: calc(100dvh - 40px); overflow-y: auto; }
 #mbox h2 { font: 28px/1.1 var(--pix); margin: 0 0 10px; }
 #mbox .big { font: 38px var(--pix); color: var(--green2); margin: 6px 0; }
 #mbox textarea { width: 100%; font: 13px ui-monospace, monospace; padding: 8px; border: 0; box-shadow: var(--frame); background: #fff; resize: vertical; margin: 6px 0; }
@@ -305,3 +305,7 @@ body:has(#panel:not([hidden])) #toasts { top: auto; bottom: calc(env(safe-area-i
 .pbc svg { width: 100%; height: auto; display: block; }
 .hico { width: 30px; height: 26px; flex: none; background: linear-gradient(90deg, #c96a5a 50%, #b8574a 50%); box-shadow: var(--frame); }
 body:has(#modal:not([hidden])) #toasts { top: calc(env(safe-area-inset-top) + 16px); bottom: auto; }
+/* Rubriken (Lauf, Sprint & Hürden, Sprung, Wurf) */
+.tabs.grp .btn { flex: 1 1 40%; }
+.tabs.grp small { opacity: .75; font-size: 14px; }
+h3.rh { border-left: 6px solid var(--rc); padding-left: 8px; }

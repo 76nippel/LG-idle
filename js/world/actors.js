@@ -4,7 +4,7 @@
   const M = LG.map, T = M.T, SP = LG.sprites, rnd = Math.random;
   const A = LG.actors = { runners: [], npcs: [], kids: [], ball: null, birds: [], clouds: [], fx: [], boost: 0, time: 0 };
   const MODES = { lap: 'Dauerlauf', interval: 'Intervalle', drill: 'Sprints auf der Gegengeraden' };
-  A.modeName = r => (r.drill ? MODES.drill : MODES[r.mode] || MODES.lap);
+  A.modeName = r => (r.grp === 'wurf' ? 'Wurftraining' : r.grp === 'sprung' ? 'Sprungtraining' : r.drill ? MODES.drill : MODES[r.mode] || MODES.lap);
 
   // ---- Läufer:innen = freigeschaltete Charaktere ----
   A.sync = function (st) {
@@ -13,13 +13,16 @@
     LG.members.filter(c => st.chars[c.id] > 0).forEach((c, i) => {
       if (A.runners.some(r => r.c === c)) return;
       const r = M.laneR(i);
-      A.runners.push({ c, at: SP.atlas(LG.comp.gearLook(st, c)), R: LG.rarityOf(c), lane: i % T.lanes, r, s: rnd() * M.perim(r), mode: 'lap', modeT: 15 + rnd() * 25, drill: null, anim: 0, phase: rnd() * 6, x: 0, y: 0, a: 0, spd: 0 });
+      const grp = LG.groupOf(c), disc = (c.distances || [])[0];
+      A.runners.push({ c, grp, disc, hurdler: /h$|steeple/.test(disc || ''), at: SP.atlas(LG.comp.gearLook(st, c)), R: LG.rarityOf(c), lane: i % T.lanes, r, s: rnd() * M.perim(r), mode: grp === 'sprung' || grp === 'wurf' ? 'tech' : 'lap', modeT: 15 + rnd() * 25, drill: null, anim: 0, phase: rnd() * 6, x: 0, y: 0, a: 0, spd: 0, lift: 0 });
     });
   };
   function updRunner(r, dt, st, bf) {
+    if (r.mode === 'tech') return updTech(r, dt, bf);
     const lvl = st.chars[r.c.id] || 1, k = r.c.stats, base = 18 + 1.6 * k.spd + 3 * Math.log2(lvl + 1);
     r.modeT -= dt;
     // Consistency: beständige Läufer:innen laufen öfter gleichmäßig, unbeständige öfter wechselhafte Intervalle
+    if (r.modeT <= 0 && !r.drill && r.grp === 'sprint') { r.mode = rnd() < 0.25 ? 'lap' : 'drill'; r.modeT = 20 + rnd() * 30; }   // Sprinter:innen meist auf der Sprintgeraden
     if (r.modeT <= 0 && !r.drill) { const p = rnd(), lap = 0.15 + k.con * 0.055; r.mode = p < lap ? 'lap' : p < lap + (1 - lap) * 0.6 ? 'interval' : 'drill'; r.modeT = 25 + rnd() * 35; }
     if (r.drill) return updDrill(r, dt, bf);
     const f = r.mode === 'interval' ? (Math.sin(A.time * 0.45 + r.phase) > 0 ? 1.6 : 0.6) : 1;
@@ -43,7 +46,47 @@
       if (r.y <= T.cy2) { r.drill = null; r.mode = 'lap'; r.modeT = 20 + rnd() * 30; r.s = 2 * M.SEG_L + Math.PI * r.r; return; }
     }
     r.y += v * dt; r.spd = Math.abs(v);
+    r.lift = 0;
+    if (r.hurdler && d.ph === 'sprint') for (const hy of M.TECH.hurdles) { const q = Math.abs(r.y - hy); if (q < 4) r.lift = Math.max(r.lift, 2.5 * Math.cos(q / 4 * Math.PI / 2)); }
     r.anim += Math.abs(v) * dt / (d.ph === 'sprint' ? 5 : 3.5);
+  }
+
+  // ---- Springer:innen und Werfer:innen an den Anlagen im Innenraum ----
+  // Ablauf: hingehen, warten, Anlauf bzw. Drehung, Sprung bzw. Wurf (Gerät fliegt), kurze Pause, zurück
+  A.shots = [];
+  function station(r) {
+    const TE = M.TECH, d = r.disc;
+    if (d === 'weit' || d === 'drei') return { start: [M.RUNWAY.x0 + 6, 670], take: [330, 670], land: () => [344 + rnd() * (d === 'drei' ? 30 : 20), 670 + (rnd() - 0.5) * 6], lift: d === 'drei' ? 4 : 5 };
+    if (d === 'hoch' || d === 'stab') return { start: [d === 'stab' ? 372 : 400, d === 'stab' ? 243 : 258], take: [420, 243], land: () => [430 + rnd() * 6, 240 + rnd() * 6], lift: d === 'stab' ? 10 : 6 };
+    if (d === 'speer') return { start: [TE.jav[0] + 2, TE.jav[2]], take: [TE.jav[1] - 6, TE.jav[2]], throw: [30, 50] };
+    return { start: [TE.ring[0] - 10, TE.ring[1] + 12], take: TE.ring, spin: true, throw: d === 'kugel' ? [9, 15] : d === 'hammer' ? [38, 58] : [32, 52], heavy: d };
+  }
+  function moveTo(r, x, y, v, dt) {
+    const dx = x - r.x, dy = y - r.y, l = Math.hypot(dx, dy);
+    if (l < 1) { r.x = x; r.y = y; return true; }
+    const k = Math.min(l, v * dt); r.x += dx / l * k; r.y += dy / l * k; r.a = Math.atan2(dy, dx); r.anim += k / 4;
+    return false;
+  }
+  function updTech(r, dt, bf) {
+    const S = r.st || (r.st = station(r)), f = r.f || (r.f = { ph: 'walk', t: rnd() * 3 });
+    if (!r.x && !r.y) { r.x = S.start[0] + (rnd() - 0.5) * 10; r.y = S.start[1] + (rnd() - 0.5) * 10; }
+    r.lift = 0; f.t -= dt;
+    if (f.ph === 'walk') { if (moveTo(r, S.start[0], S.start[1], 14, dt)) { f.ph = 'wait'; f.t = 1 + rnd() * 4 / bf; r.a = Math.atan2(S.take[1] - r.y, S.take[0] - r.x); } }
+    else if (f.ph === 'wait') { if (f.t <= 0) f.ph = 'go'; }
+    else if (f.ph === 'go') {
+      if (moveTo(r, S.take[0], S.take[1], (S.spin ? 12 : 55) * bf, dt)) {
+        if (S.spin) { f.ph = 'spin'; f.t = 1.1; }
+        else if (S.throw) { throwShot(r, S); f.ph = 'rest'; f.t = 1.5; }
+        else { f.ph = 'fly'; f.t = 0.45; f.from = [r.x, r.y]; f.to = S.land(); }
+      }
+    } else if (f.ph === 'spin') { r.a += 13 * dt; r.anim += dt * 8; if (f.t <= 0) { throwShot(r, S); f.ph = 'rest'; f.t = 1.4; } }
+    else if (f.ph === 'fly') { const u = 1 - Math.max(0, f.t) / 0.45; r.x = f.from[0] + (f.to[0] - f.from[0]) * u; r.y = f.from[1] + (f.to[1] - f.from[1]) * u; r.lift = S.lift * Math.sin(u * Math.PI); if (f.t <= 0) { f.ph = 'rest'; f.t = 1.2; } }
+    else if (f.ph === 'rest') { if (f.t <= 0) f.ph = 'walk'; }
+    r.spd = 0;
+  }
+  function throwShot(r, S) {
+    const [a, b] = S.throw, dist = a + rnd() * (b - a), ang = S.spin ? 0.45 + rnd() * 0.7 : 1.0 + (rnd() - 0.5) * 0.4;
+    A.shots.push({ x0: r.x, y0: r.y, x1: r.x + Math.cos(ang) * dist, y1: r.y + Math.sin(ang) * dist, t: 0, dur: 0.5 + dist / 90, h: S.heavy === 'kugel' ? 4 : 10, kind: r.disc, stay: 2.5 });
   }
 
   // ---- Spaziergänger (teils mit Hund) ----
@@ -140,6 +183,8 @@
       if (o >= 2 && rnd() < dt * (o === 2 ? 3 : 9)) A.fx.push({ x: r.x + (rnd() - 0.5) * 6, y: r.y + (rnd() - 0.5) * 6, vx: 0, vy: -4, t: 0, life: 0.9, col: rnd() < 0.5 ? r.R.color : r.R.glow });
     }
     for (const f of A.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; }
+    for (const q of A.shots) q.t += dt;
+    A.shots = A.shots.filter(q => q.t < q.dur + q.stay);
     A.fx = A.fx.filter(f => f.t < f.life);
   };
   // Freischalt-Explosion in Seltenheitsfarben
@@ -215,7 +260,15 @@
         if (e.R.order >= 3) { c.fillStyle = e.R.glow; c.fillRect(x - 5, y, 11, 3); c.fillRect(x - 1, y - 4, 3, 11); }
         c.globalAlpha = 1;
       }
-      SP.draw(c, e.at, e.x, e.y, e.a, Math.floor(e.anim));
+      SP.draw(c, e.at, e.x, e.y - (e.lift || 0), e.a, Math.floor(e.anim));
+    }
+    for (const q of A.shots) {   // fliegende Geräte, danach kurz liegend
+      const u = Math.min(1, q.t / q.dur), x = q.x0 + (q.x1 - q.x0) * u, y = q.y0 + (q.y1 - q.y0) * u, l = q.h * Math.sin(u * Math.PI);
+      c.globalAlpha = q.t > q.dur ? Math.max(0, 1 - (q.t - q.dur) / q.stay) : 1;
+      if (l > 0.5) { c.fillStyle = 'rgba(15,25,12,.3)'; c.fillRect(Math.round(x), Math.round(y), 2, 1); }
+      if (q.kind === 'speer') { c.strokeStyle = '#ece6d6'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 2, y - l - 2); c.lineTo(x + 2, y - l + 2); c.stroke(); }
+      else { c.fillStyle = q.kind === 'diskus' ? '#c9a466' : '#4a4740'; c.fillRect(Math.round(x), Math.round(y - l), 2, 2); }
+      c.globalAlpha = 1;
     }
     for (const k of A.coaches) if (shouting(k)) {   // kleine Ruf-Sprechblase
       const x = Math.round(k.x) + 3, y = Math.round(k.base) - 13;

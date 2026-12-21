@@ -4,7 +4,8 @@ const { put, list, get } = require('@vercel/blob');
 
 const num = v => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0);
 const clean = s => String(s || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 20);
-const DIST = ['800', '1500', '3000', '5000', '10k', 'hm', 'cross'];
+const DIST = ['800', '1500', '3000', '5000', '10k', 'hm', 'cross', 'steeple', '60', '100', '200', '400', '110h', '400h'];
+const FIELD = ['weit', 'drei', 'hoch', 'stab', 'kugel', 'diskus', 'speer', 'hammer'];   // Weite/Höhe als negative Zahl (kleiner = besser)
 
 async function readAll() {
   const out = [];
@@ -38,6 +39,7 @@ module.exports = async (req, res) => {
       if (!name) return res.status(400).json({ error: 'name' });
       const pbs = {};
       if (b.pbs && typeof b.pbs === 'object') for (const d of DIST) if (num(b.pbs[d])) pbs[d] = Math.round(num(b.pbs[d]) * 100) / 100;
+      if (b.pbs && typeof b.pbs === 'object') for (const d of FIELD) { const v = b.pbs[d]; if (typeof v === 'number' && v < 0 && v > -200) pbs[d] = Math.round(v * 100) / 100; }
       const entry = {
         id, name, t: Date.now(), code: b.code === true,
         km: num(b.km), level: Math.floor(num(b.level)), team: Math.floor(num(b.team)),

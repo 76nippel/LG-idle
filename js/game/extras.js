@@ -249,8 +249,20 @@
       const sec = p.reduce((a, v) => a * 60 + v, 0);
       return sec > 60 && sec < 36000 ? sec : null;
     },
+    // Eingabe je Disziplin: Laufzeit (mm:ss), Sprintzeit in Sekunden ("10,85") oder Weite/Höhe in Metern ("7,20")
+    parseMark(dist, t) {
+      const d = LG.disciplines[dist]; if (!d) return null;
+      if (d.kind === 'run' && d.m > 400) return LG.self.parseTime(t);
+      const v = Number(String(t || '').trim().replace(/\s*m$/i, '').replace(',', '.'));
+      if (!isFinite(v) || v <= 0) return null;
+      return d.kind === 'run' ? (v > d.ref * 0.95 && v < d.ref * 3 ? v : null) : (v > d.ref * 0.15 && v < d.ref * 1.05 ? -v : null);
+    },
     rate(dist, sec) {   // Durchschnittswert der Attribute (gedeckelt auf Epic-Niveau)
-      if (!sec || !SELF_D[dist]) return null;
+      if (!sec) return null;
+      if (!SELF_D[dist]) {   // alle anderen Disziplinen: über den Leistungsindex P zurückrechnen
+        const d = LG.disciplines[dist], k = d.k || LG.compConfig.timeK, P = d.kind === 'run' ? 100 - (sec / d.ref - 1) / k : 100 - (1 + sec / d.ref) / k;
+        return Math.max(3, Math.min(7.5, (P - 48) / 4.6));
+      }
       const t5 = sec * Math.pow(5000 / SELF_D[dist], 1.06), pts = [[900, 7.5], [960, 6.8], [1050, 5.8], [1140, 5], [1260, 4.2], [1500, 3.2]];
       if (t5 <= pts[0][0]) return 7.5;
       for (let i = 1; i < pts.length; i++) if (t5 <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (t5 - x0) / (x1 - x0); }
@@ -260,12 +272,18 @@
       if (st.me) return null;
       const name = String(o.name || '').replace(/[<>]/g, '').trim().slice(0, 20);
       if (!name) return null;
-      const r = Math.random, avg = LG.self.rate(o.dist, LG.self.parseTime(o.time)) ?? 4 + r() * 3.2;
+      const r = Math.random, avg = LG.self.rate(o.dist, LG.self.parseMark(o.dist, o.time)) ?? 4 + r() * 3.2;
       const st6 = {}; for (const k of Object.keys(LG.statNames)) st6[k] = Math.max(1, Math.min(8, Math.round((avg + (r() - 0.5) * 1.2) * 2) / 2));
       const rarity = avg >= 6.6 ? 'epic' : avg >= 5.3 ? 'rare' : 'common', pick = (l, v) => (l.includes(v) ? v : l[0]);
-      st.me = { name, rarity, stats: st6, skin: pick(LOOK.skin, o.skin), hair: pick(LOOK.hair, o.hair), shirt: pick(LOOK.shirt, o.shirt), rated: avg === LG.self.rate(o.dist, LG.self.parseTime(o.time)) ? o.dist : null, made: Date.now() };
+      st.me = { name, rarity, stats: st6, skin: pick(LOOK.skin, o.skin), hair: pick(LOOK.hair, o.hair), shirt: pick(LOOK.shirt, o.shirt), rated: avg === LG.self.rate(o.dist, LG.self.parseMark(o.dist, o.time)) ? o.dist : null, disc: LG.disciplines[o.dist] ? o.dist : '5000', made: Date.now() };
       LG.self.apply(st); st.chars.me = Math.max(1, st.chars.me || 0);
       return LG.memberById.me;
+    },
+    // Disziplinen des eigenen Avatars: Läufer:innen alle Laufstrecken, sonst die gewählte (Sprint mit Nachbarstrecken)
+    dists(disc) {
+      const d = LG.disciplines[disc];
+      if (!d || d.g === 'lauf') return disc === 'steeple' ? ['steeple', '3000', '5000'] : LG.allDistances;
+      return { '60': ['60', '100'], '100': ['60', '100', '200'], '200': ['100', '200', '400'], '400': ['200', '400'], '400h': ['400h', '400'], '110h': ['110h', '60'] }[disc] || [disc];
     },
     apply(st) {   // Avatar als Charakter „me“ einsetzen bzw. entfernen
       const i = LG.members.findIndex(m => m.id === 'me');
@@ -275,7 +293,7 @@
       if (!m || typeof m !== 'object' || !LG.rarities[m.rarity] || LG.rarities[m.rarity].order > 2 || !m.stats) { st.me = null; delete st.chars.me; return; }
       const stats = {}; for (const k of Object.keys(LG.statNames)) stats[k] = Math.max(1, Math.min(8, Number(m.stats[k]) || 1));
       const c = { id: 'me', name: String(m.name).replace(/[<>]/g, '').slice(0, 20) || 'Ich', rarity: m.rarity, stats, self: true, specialty: 'noch offen', distance: '', motto: '', skills: [],
-        shirt: LOOK.shirt.includes(m.shirt) ? m.shirt : LOOK.shirt[0], shorts: '#23252b', hair: LOOK.hair.includes(m.hair) ? m.hair : LOOK.hair[0], skin: LOOK.skin.includes(m.skin) ? m.skin : LOOK.skin[1], distances: LG.allDistances };
+        shirt: LOOK.shirt.includes(m.shirt) ? m.shirt : LOOK.shirt[0], shorts: '#23252b', hair: LOOK.hair.includes(m.hair) ? m.hair : LOOK.hair[0], skin: LOOK.skin.includes(m.skin) ? m.skin : LOOK.skin[1], distances: LG.self.dists(m.disc) };
       LG.members.unshift(c); LG.memberById.me = c;
       if (!st.chars.me) st.chars.me = 1;
     }

@@ -82,6 +82,15 @@
     }
     if (sname === 'Sommer' && r() < 0.35) { const city = pickR(r, LG.compCities.deutsch); add(`Nationales Bahnmeeting ${city}`, 'deutsch', shuffle(r, ['800', '1500', '5000']).slice(0, 2), city, { tpl: 'Nationales Bahnmeeting' }); }
     if ((sname === 'Sommer' || sname === 'Frühjahr') && r() < 0.15) { const city = pickR(r, LG.compCities.intl); add(`Internationales Meeting ${city}`, 'intl', shuffle(r, ['800', '1500', '5000']).slice(0, 2), city, { tpl: 'Internationales Meeting' }); }
+    // Sprint, Sprung, Wurf: eigener Zufall, damit die Laufwettkämpfe alter Spielstände gleich bleiben
+    const r2 = rngOf(key + '|tf');
+    for (const f of LG.compFixed2) if (f.week === week) add(f.name, f.lvl, f.d, f.city, f);
+    for (const g of ['sprint', 'sprung', 'wurf']) {
+      const T2 = LG.compTemplates2[g], pool = sname === 'Winter' ? T2.Winter : T2.other, t = pickR(r2, pool), city = pickR(r2, LG.compCities.regional);
+      add(t.name.replace('{city}', city), 'regional', t.pick ? shuffle(r2, t.d).slice(0, t.pick) : t.d, city, { indoor: t.indoor, tpl: t.name });
+    }
+    if (sname === 'Sommer' && r2() < 0.35) { const city = pickR(r2, LG.compCities.deutsch); add(`Nationales Sportfest ${city}`, 'deutsch', shuffle(r2, ['100', '200', '400h', 'weit', 'hoch', 'speer', 'diskus', 'kugel']).slice(0, 4), city, { tpl: 'Nationales Sportfest' }); }
+    if ((sname === 'Sommer' || sname === 'Frühjahr') && r2() < 0.15) { const city = pickR(r2, LG.compCities.intl); add(`Diamond-Meeting ${city}`, 'intl', shuffle(r2, ['100', '200', '400', '110h', '400h', 'steeple', 'weit', 'drei', 'hoch', 'stab', 'kugel', 'diskus', 'speer']).slice(0, 5), city, { tpl: 'Diamond-Meeting' }); }
     list.sort((a, b) => a.date - b.date);
     cache.set(key, list);
     return list;
@@ -95,9 +104,11 @@
     return d <= 0 ? ['800', '1500', '3000'] : d < 1.5 ? ['1500', '3000', '5000', 'cross'] : ['3000', '5000', '10k', 'cross'];
   };
   K.profileDerived = c => !(Array.isArray(c.distances) && c.distances.length);
-  K.norm = (lvl, dist) => (LV[lvl].normF ? D[dist].ref * LV[lvl].normF : null);
+  // Norm über den Leistungsindex: bei Laufstrecken wie bisher ref × normF, bei Sprung/Wurf die entsprechende Weite
+  K.norm = (lvl, dist) => (LV[lvl].normF ? Math.round(K.timeOf(dist, 100 - (LV[lvl].normF - 1) / CC.timeK) * 100) / 100 : null);
   K.qualified = (st, c, lvl, dist) => { const n = K.norm(lvl, dist); if (!n) return true; const pb = K.rec(st, c.id).pb[dist]; return !!pb && pb <= n; };
-  K.nominatedElsewhere = (st, ev, dist) => ev.d.filter(x => x !== dist).flatMap(x => st.comp.done[ev.id + '|' + x] || []);
+  // Startplätze gelten je Rubrik (Lauf, Sprint & Hürden, Sprung, Wurf)
+  K.nominatedElsewhere = (st, ev, dist) => ev.d.filter(x => x !== dist && D[x].g === D[dist].g).flatMap(x => st.comp.done[ev.id + '|' + x] || []);
   K.eligible = function (st, ev, c, dist) {
     if (!st.chars[c.id]) return { ok: false, why: 'nicht im Team' };
     if (!K.profile(c).includes(dist)) return { ok: false, why: 'Distanz passt nicht' };
@@ -109,11 +120,11 @@
   };
 
   // ---------- Leistungsmodell ----------
-  K.timeOf = (dist, P) => D[dist].ref * (1 + CC.timeK * (100 - P));
+  K.timeOf = (dist, P) => { const d = D[dist], k = d.k || CC.timeK; return d.kind === 'run' ? d.ref * (1 + k * (100 - P)) : -d.ref * Math.max(0.15, 1 - k * (100 - P)); };
   K.itemBonus = (st, surf) => st.comp.items.reduce((a, id) => { const it = LG.compItems.find(i => i.id === id); return a + (it ? (it.bonus.all || 0) + (it.bonus[surf === 'indoor' ? 'track' : surf] || 0) : 0); }, 0);
   K.basePerf = function (st, c, dist) {
     const w = D[dist].w, s = c.stats, lvl = st.chars[c.id] || 1, rec = K.rec(st, c.id);
-    const wsum = w.spd * s.spd + w.end * s.end + w.str * s.str + w.men * s.men;
+    const wsum = (w.spd || 0) * s.spd + (w.end || 0) * s.end + (w.str || 0) * s.str + (w.men || 0) * s.men;
     // Realistische Skala: Verein (Werte bis 8) läuft voll trainiert ca. 3:55–4:10 über 1500 m, Stars ca. 3:31–3:40, Superstars ca. 3:26
     return 46 + 4.6 * wsum + Math.log2(lvl) * 0.6 * s.pot / 10 + Math.min(2, rec.rx * 0.05) * s.pot / 10 + K.itemBonus(st, D[dist].surf) * 0.5 + ((rec.form[dist] || CC.form.start) - 50) * CC.form.effect;
   };
@@ -125,10 +136,10 @@
     return 0;
   };
   K.overtrained = (st, c) => { const rec = K.rec(st, c.id); return rec.prep === 'intensiv' && K.nowWeek(st) - rec.prepWeek > 2; };
-  K.tactic = c => (c.stats.spd >= c.stats.end ? 'Endspurt' : c.stats.end - c.stats.spd >= 1.5 ? 'Tempo' : 'Gleichmäßig');
+  K.tactic = (c, dist) => (dist && D[dist].kind !== 'run' ? 'Technik' : c.stats.spd >= c.stats.end ? 'Endspurt' : c.stats.end - c.stats.spd >= 1.5 ? 'Tempo' : 'Gleichmäßig');
   const tacticBonus = (t, s) => (t === 'Tempo' ? (s.end >= 9 ? 0.4 : -0.3) : t === 'Endspurt' ? (s.spd >= 9 ? 0.4 : -0.2) : 0);
   const sdOf = con => 0.5 + (10 - con) * 0.45;   // Consistency: Schwankung von Rennen zu Rennen
-  K.meanPerf = (st, c, ev, dist) => K.basePerf(st, c, dist) + K.prepBonus(st, c, ev) + tacticBonus(K.tactic(c), c.stats) + LV[ev.lvl].order * (c.stats.men - 7.5) * 0.12 - LG.weather.pen(ev, dist, c.stats);
+  K.meanPerf = (st, c, ev, dist) => K.basePerf(st, c, dist) + K.prepBonus(st, c, ev) + tacticBonus(K.tactic(c, dist), c.stats) + LV[ev.lvl].order * (c.stats.men - 7.5) * 0.12 - LG.weather.pen(ev, dist, c.stats);
 
   // Gegnerfeld: fest pro Wettkampf und Disziplin
   const fieldCache = new Map();
@@ -173,7 +184,7 @@
       let g = gauss(r);
       if (rec.prep === 'regeneration' && g < 0) g *= 0.5;
       const P = K.meanPerf(st, c, ev, dist) + g * sdOf(c.stats.con);
-      rows.push({ own: true, id, name: c.name, club: K.club(st), tactic: K.tactic(c), end: c.stats.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: rec.pb[dist] || null });
+      rows.push({ own: true, id, name: c.name, club: K.club(st), tactic: K.tactic(c, dist), end: c.stats.end, time: Math.round(K.timeOf(dist, P) * 100) / 100, pbBefore: rec.pb[dist] || null });
     }
     const wp = LG.weather.pen(ev, dist, null);   // Gegner: durchschnittlicher Wetterabzug
     for (const o of K.field(st, ev, dist)) {
@@ -303,6 +314,8 @@
   // ---------- Anzeige ----------
   K.fmt = function (t) {
     if (!t) return '–';
+    if (t < 0) return (-t).toFixed(2).replace('.', ',') + ' m';   // Sprung/Wurf
+    if (t < 60) return t.toFixed(2).replace('.', ',');
     const m = Math.floor(t / 60), s = t - m * 60, ss = s.toFixed(2).padStart(5, '0').replace('.', ',');
     return t >= 3600 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
   };

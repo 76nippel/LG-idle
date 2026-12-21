@@ -74,7 +74,7 @@
   }
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 3);
-    vw = innerWidth; vh = innerHeight;
+    vw = cv.clientWidth || innerWidth; vh = cv.clientHeight || innerHeight;   // Größe der Fläche selbst (iPhone-App: inkl. Statusleiste)
     cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
     clampCam();
   }

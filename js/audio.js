@@ -19,7 +19,7 @@
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // Dauergeräusche: Wind (Lobby) und Publikum (Stadion)
-    bus.wind = loopNoise('lowpass', 420, 0.7); bus.crowd = loopNoise('bandpass', 650, 0.6);
+    bus.wind = loopNoise('lowpass', 420, 0.7); bus.crowd = loopNoise('lowpass', 380, 0.5);   // Publikum: nur leises Grundgemurmel
     const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.08; lg.gain.value = 0.025; lfo.connect(lg); lg.connect(bus.wind.gain); lfo.start();
     apply(); setScene(scene, true);
     nextNote = ctx.currentTime + 0.1;
@@ -63,6 +63,27 @@
     s.connect(fl); fl.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
   const kick = t => tone(140, t, 0.16, 'sine', 0.5, bus.music, 45);
+  // Eine jubelnde Stimme: Sägezahn durch zwei Vokal-Formanten („aah/jeah“), Tonhöhe steigt beim Rufen
+  function voice(t, vol, dur, out = bus.amb) {
+    const f0 = 150 + Math.random() * 260, o = ctx.createOscillator(), vib = ctx.createOscillator(), vg = ctx.createGain(), g = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * (1.15 + Math.random() * 0.25), t + dur * 0.35); o.frequency.linearRampToValueAtTime(f0 * 0.9, t + dur);
+    vib.frequency.value = 5 + Math.random() * 3; vg.gain.value = f0 * 0.03; vib.connect(vg); vg.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.08); g.gain.setValueAtTime(vol, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    for (const [f, q, a] of [[650 + Math.random() * 250, 5, 1], [1100 + Math.random() * 300, 6, 0.6], [2500, 4, 0.25]]) {
+      const bp = ctx.createBiquadFilter(), ga = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; ga.gain.value = a;
+      o.connect(bp); bp.connect(ga); ga.connect(g);
+    }
+    g.connect(out); o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+  }
+  // Ein Klatscher: kurzer, heller Knall mit zwei Resonanzen
+  function clap(t, vol, out = bus.amb) {
+    const f = 900 + Math.random() * 1400;
+    hit(t, 0.025, f, vol, out, 'bandpass'); hit(t + 0.004, 0.06, f * 1.6, vol * 0.5, out, 'bandpass');
+  }
+  function roar(t, power) {   // Jubelwelle beim Zieleinlauf
+    for (let i = 0; i < 18 * power; i++) voice(t + Math.random() * 0.8, 0.02 + Math.random() * 0.02, 1 + Math.random() * 1.4, bus.sfx);
+    for (let i = 0; i < 60 * power; i++) clap(t + Math.random() * 2.5, 0.08 + Math.random() * 0.08, bus.sfx);
+  }
 
   // ---- Musik: ruhig im Training, treibend im Wettkampf ----
   const LOBBY = { bpm: 84, chords: [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]], scale: [72, 74, 76, 79, 81, 84] };
@@ -94,11 +115,12 @@
       for (let i = 0; i < n; i++) tone(base * (1 + Math.random() * 0.15), now + i * 0.11, 0.08, 'sine', 0.025, bus.amb, base * 1.35);
     }
     if (scene === 'race') {
-      bus.crowd.gain.setTargetAtTime(0.05 + hype * 0.16, now, 0.4);
-      bus.crowd.filter.frequency.setTargetAtTime(600 + hype * 500, now, 0.4);
-      if (hype > 0.25 && now > clapT) {   // Klatschen, dichter je spannender
-        clapT = now + 0.06 / hype + Math.random() * 0.05;
-        hit(now + Math.random() * 0.05, 0.04, 1400 + Math.random() * 900, 0.05 + hype * 0.08, bus.amb, 'bandpass');
+      bus.crowd.gain.setTargetAtTime(0.025 + hype * 0.03, now, 0.4);
+      if (now > clapT) {   // Rufe und Klatschen, dichter je spannender
+        clapT = now + 0.06;
+        if (Math.random() < 0.15 + hype * 0.9) voice(now + Math.random() * 0.06, 0.012 + hype * 0.02, 0.6 + Math.random() * 0.9);
+        if (Math.random() < 0.3 + hype * 1.2) clap(now + Math.random() * 0.06, 0.04 + hype * 0.07);
+        if (hype > 0.6 && Math.random() < hype * 0.5) clap(now + Math.random() * 0.06, 0.05 + hype * 0.06);
       }
     }
   }
@@ -106,9 +128,11 @@
   // ---- Effekte ----
   const FX = {
     gun: t => { hit(t, 0.35, 300, 0.9, bus.sfx, 'lowpass'); hit(t, 0.08, 2500, 0.6, bus.sfx); },
-    cheer: t => { for (let i = 0; i < 30; i++) hit(t + Math.random() * 1.2, 0.05, 1200 + Math.random() * 1200, 0.12, bus.sfx, 'bandpass'); hit(t, 2.2, 1000, 0.35, bus.sfx, 'bandpass'); },
+    cheer: t => roar(t, 1),
+    roar: t => roar(t, 1.6),
+    finish: t => roar(t, 0.6),
     fanfare: t => [72, 76, 79, 84, 79, 84].forEach((m, i) => tone(mtof(m), t + i * 0.13 + (i > 3 ? 0.1 : 0), i === 5 ? 0.7 : 0.16, 'square', 0.09, bus.sfx)),
-    clap: t => { for (let i = 0; i < 3; i++) hit(t + i * 0.07, 0.04, 1600, 0.22, bus.sfx, 'bandpass'); },
+    clap: t => { for (let i = 0; i < 3; i++) clap(t + i * 0.08, 0.25, bus.sfx); },
     coin: t => { tone(mtof(84), t, 0.08, 'square', 0.06, bus.sfx); tone(mtof(91), t + 0.07, 0.14, 'square', 0.06, bus.sfx); }
   };
   AU.sfx = name => { if (ctx && opt.sfx && FX[name]) FX[name](ctx.currentTime + 0.01); };

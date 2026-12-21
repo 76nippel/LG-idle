@@ -125,7 +125,7 @@
     const runners = res.rows.map((row, i) => {
       const mem = row.own ? LG.memberById[row.id] : SP.npcMember(LG.map.mulberry(row.name.length * 977 + row.name.charCodeAt(0) * 31 + row.name.charCodeAt(1)));
       if (!row.own) mem.shirt = clubColor(row.club);
-      return { row, at: SP.atlas(mem), off: (i % LANES) * 0.8, off0: (i % LANES) * 0.8, d: 0, wob: r() * 6, frame: 0, fp: 0, R: row.own ? LG.rarityOf(LG.memberById[row.id]) : null };
+      return { row, mem, fin: false, at: SP.atlas(mem), off: (i % LANES) * 0.8, off0: (i % LANES) * 0.8, d: 0, wob: r() * 6, frame: 0, fp: 0, R: row.own ? LG.rarityOf(LG.memberById[row.id]) : null };
     });
     const durReal = 16 + 6 * Math.log2(m / 800);
     R = { res, ev, dist, sk, m, loop: SURF[sk].loop, runners, t: -3, k: res.rows[0].time / durReal, end: res.rows[res.rows.length - 1].time, shown: false, evening: ev.time && parseInt(ev.time, 10) >= 18 };
@@ -133,7 +133,7 @@
     speed = 1; near = false; confetti = [];
     $('alvl').textContent = `${LV[ev.lvl].name} · ${ev.city}${ev.indoor ? ' · Halle' : ''}`;
     $('aname').textContent = `${ev.name} – ${D[dist].name}`;
-    $('ares').hidden = true; $('ares').innerHTML = ''; $('arank').hidden = false;
+    $('ares').hidden = true; $('ares').innerHTML = ''; $('arank').hidden = false; $('anext').hidden = true;
     $('arena').hidden = false; A.open = true;
     setSpeedBtns(); resize();
     LG.ui.close(); LG.audio.scene('race');
@@ -144,7 +144,7 @@
   function clubColor(club) { let h = 0; for (const ch of club) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ['#d9d4c7', '#6c8fb5', '#b8574a', '#e3c35a', '#5d7d58', '#8b6aa8', '#2d3a4f', '#cf7c48', '#3a8fa0', '#a04a6a'][h % 10]; }
 
   function resize() {
-    const c = cv(); dpr = Math.min(window.devicePixelRatio || 1, 3); vw = innerWidth; vh = innerHeight;
+    const c = cv(); dpr = Math.min(window.devicePixelRatio || 1, 3); vw = c.clientWidth || innerWidth; vh = c.clientHeight || innerHeight;
     c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr);
     rot = vh > vw * 1.1;
   }
@@ -163,7 +163,7 @@
   A.frame = function (dt) {
     if (!R) return;
     const c = cv().getContext('2d');
-    if (cv().width !== Math.round(innerWidth * dpr) || vw !== innerWidth || vh !== innerHeight) resize();
+    if (vw !== cv().clientWidth || vh !== cv().clientHeight) resize();
     // Uhr
     if (R.t < 0) { R.t += dt; if (R.t >= 0) LG.audio.sfx('gun'); }
     else if (!R.shown) R.t += dt * R.k * speed;
@@ -176,6 +176,12 @@
       const T = rn.row.time, dPrev = rn.d;
       rn.d = t <= T ? R.m * prog(t, rn.row) : R.m + 14 * (1 - Math.exp(-(t - T) / 4));
       rn.fp += (rn.d - dPrev) * 1.2;
+      if (!rn.fin && rn.d >= R.m) {   // Zieleinlauf: Jubel, am lautesten für Sieger:in und eigene Leute
+        rn.fin = true;
+        if (!R.firstIn || rn.row.own) LG.audio.sfx(rn.row.own || !R.firstIn ? 'roar' : 'finish'); else LG.audio.sfx('finish');
+        R.firstIn = true;
+        if (rn.row.own && R.runners.every(q => !q.row.own || q.fin)) $('anext').hidden = false;   // alle eigenen im Ziel
+      }
     }
     const order = R.runners.slice().sort((a, b) => b.d - a.d);
     order.forEach((rn, i) => {
@@ -246,7 +252,7 @@
     }
     // Rangliste
     if (performance.now() - rankT > 200 && !R.shown) { rankT = performance.now(); rank(order, t); }
-    if (!R.shown && t > R.end + 2) { R.shown = true; showResults(); }
+    if (!R.shown && t > R.end + 2) { R.shown = true; $('anext').hidden = false; }
   };
 
   function scoreboard(c, t, lead) {
@@ -272,15 +278,27 @@
     }).join('');
   }
 
+  // Podium: Plätze 1–3 mit Name und Verein, danach alle Platzierungen
+  function showPodium() {
+    R.shown = true; $('anext').hidden = true; $('arank').hidden = true;
+    const top = R.res.rows.slice(0, 3), ownPod = top.some(x => x.own);
+    let h = `<h2>Siegerehrung ${esc(D[R.dist].name)}</h2><div class="podium">`;
+    for (const i of [1, 0, 2]) {
+      const x = top[i]; if (!x) continue;
+      const rn = R.runners.find(q => q.row === x);
+      h += `<div class="pc p${i + 1}${x.own ? ' own' : ''}"><canvas data-pod="${R.runners.indexOf(rn)}"></canvas><b>${esc(x.name)}</b><small>${esc(x.club)}</small><em>${K.fmt(x.time)}</em><div class="blk">${i + 1}</div></div>`;
+    }
+    h += `</div><div class="buy"><button class="btn" data-ar="all">Alle Platzierungen</button></div>`;
+    $('ares').innerHTML = h; $('ares').hidden = false; $('ares').scrollTop = 0;
+    $('ares').querySelectorAll('canvas[data-pod]').forEach(cv => SP.preview(cv, R.runners[cv.dataset.pod].mem, 6));
+    LG.audio.sfx('cheer');
+    if (ownPod) { LG.audio.sfx('fanfare'); for (let i = 0; i < 140; i++) confetti.push({ x: Math.random() * vw, y: -Math.random() * vh * 0.6, vx: (Math.random() - 0.5) * 80, vy: Math.random() * 60, t: Math.random() * 3, c: ['#e2b23c', '#c43c2e', '#2f6fb3', '#f3ecdf', '#4f8a3a'][i % 5] }); }
+  }
   function showResults() {
     const res = R.res, own = res.rows.filter(x => x.own), best = own.reduce((a, b) => (a.place < b.place ? a : b));
     $('arank').hidden = true;
-    LG.audio.sfx('cheer'); if (best.place <= 3) LG.audio.sfx('fanfare');
     let h = '';
-    if (best.place <= 3) {
-      h += `<div class="cele p${best.place}"><b>${best.place === 1 ? (res.ev.champ ? 'MEISTER:IN!' : 'SIEG!') : best.place === 2 ? 'SILBER!' : 'BRONZE!'}</b><span>${esc(best.name)} · Platz ${best.place}</span></div>`;
-      for (let i = 0; i < (best.place === 1 ? 160 : 90); i++) confetti.push({ x: Math.random() * vw, y: -Math.random() * vh * 0.6, vx: (Math.random() - 0.5) * 80, vy: Math.random() * 60, t: Math.random() * 3, c: ['#e2b23c', '#c43c2e', '#2f6fb3', '#f3ecdf', '#4f8a3a'][i % 5] });
-    }
+    if (best.place <= 3) h += `<div class="cele p${best.place}"><b>${best.place === 1 ? (res.ev.champ ? 'MEISTER:IN!' : 'SIEG!') : best.place === 2 ? 'SILBER!' : 'BRONZE!'}</b><span>${esc(best.name)} · Platz ${best.place}</span></div>`;
     for (const p of res.pbs) h += `<div class="bn pb"><b>NEUE BESTZEIT!</b> ${esc(p.name)} · ${D[res.dist].name} <strong>${K.fmt(p.time)}</strong>${p.old ? `<small>Alte PB ${K.fmt(p.old)} · Verbesserung −${(p.old - p.time).toFixed(2).replace('.', ',')} s</small>` : '<small>Erste Zeit über diese Distanz</small>'}</div>`;
     for (const q of res.quals) h += `<div class="bn q"><b>NORM GEKNACKT</b> ${esc(q.name)} darf jetzt bei <strong>${LV[q.lvl].name}</strong> über ${D[q.dist].name} starten.</div>`;
     for (const r of res.records) h += `<div class="bn rec"><b>${esc(r.kind.toUpperCase())}</b> ${esc(r.who)} ${K.fmt(r.t)}${r.old ? ` <small>vorher ${K.fmt(r.old)}</small>` : ''}</div>`;
@@ -299,9 +317,11 @@
     document.querySelectorAll('#atop [data-sp]').forEach(b => b.addEventListener('click', () => { speed = +b.dataset.sp; setSpeedBtns(); }));
     $('anear').addEventListener('click', () => { near = !near; setSpeedBtns(); });
     $('askip').addEventListener('click', () => { if (R && !R.shown) R.t = R.end + 2.01; });
+    $('anext').addEventListener('click', () => { if (R) showPodium(); });
     $('ares').addEventListener('click', e => {
       const b = e.target.closest('[data-ar]'); if (!b || !R) return;
       if (b.dataset.ar === 'replay') { const res = R.res; A.play(res); }
+      else if (b.dataset.ar === 'all') showResults();
       else { const id = R.res.ev.id; A.close(); LG.ui.open('event', id); }
     });
     addEventListener('resize', () => { if (A.open) resize(); });

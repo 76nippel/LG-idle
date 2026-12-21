@@ -7,8 +7,8 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #2d4a25; color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
-canvas#world { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; image-rendering: pixelated; }
+html, body { margin: 0; height: 100%; min-height: 100lvh; overflow: hidden; background: #2d4a25; color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+canvas#world { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; touch-action: none; cursor: grab; image-rendering: pixelated; }
 button { font: inherit; color: inherit; }
 
 /* Pixelrahmen mit eckigen „Kerben“ */
@@ -175,7 +175,7 @@ button { font: inherit; color: inherit; }
 .pbt td:not(:first-child), .pbt th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Stadion */
-#arena { position: fixed; inset: 0; background: #1b1b22; z-index: 5; }
+#arena { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; background: #1b1b22; z-index: 5; }
 #arena[hidden] { display: none; }
 #acv { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 #atop { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -247,3 +247,18 @@ button { font: inherit; color: inherit; }
 .coaches canvas { image-rendering: pixelated; }
 .coaches b { font: 19px var(--pix); }
 .coaches small { color: var(--muted); }
+
+/* Weiter-Knopf und Podium */
+#anext { position: absolute; right: calc(env(safe-area-inset-right) + 12px); bottom: calc(env(safe-area-inset-bottom) + 14px); font-size: 24px; padding: 10px 28px; animation: pop .4s ease-out; z-index: 2; }
+#anext[hidden] { display: none; }
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: end; margin: 8px 0 4px; }
+.pc { display: grid; justify-items: center; text-align: center; gap: 1px; }
+.pc canvas { image-rendering: pixelated; }
+.pc b { font: 19px/1.1 var(--pix); }
+.pc small { font-size: 12px; color: var(--muted); line-height: 1.2; }
+.pc em { font: 16px var(--pix); font-style: normal; }
+.pc .blk { width: 100%; display: grid; place-items: center; font: 34px var(--pix); color: #fff; margin-top: 4px; box-shadow: inset 0 -5px 0 rgba(0,0,0,.25); }
+.pc.p1 .blk { height: 96px; background: #e2b23c; }
+.pc.p2 .blk { height: 70px; background: #a9adb5; }
+.pc.p3 .blk { height: 50px; background: #c98a52; }
+.pc.own b { color: var(--red2); }

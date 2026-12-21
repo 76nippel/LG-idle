@@ -118,8 +118,8 @@
 
   // ---- Trainer:innen am Westrand: feuern an, Sprechblasen ohne Text ----
   A.coaches = [
-    { name: 'Kurt Ring', x: 159, y: 424, phase: 0, m: { shirt: '#2f3f6b', shorts: '#23252b', hair: '#9a9a9a', skin: '#e3b48a' } },
-    { name: 'Doris Scheck', x: 161, y: 440, phase: 2.2, m: { shirt: '#b8574a', shorts: '#23252b', hair: '#c9a35a', skin: '#e3b48a' } }
+    { name: 'Kurt Ring', x: 157, y: 536, phase: 0, m: { shirt: '#2f3f6b', shorts: '#23252b', hair: '#9a9a9a', skin: '#e3b48a' } },
+    { name: 'Doris Scheck', x: 159, y: 550, phase: 2.2, m: { shirt: '#b8574a', shorts: '#23252b', hair: '#c9a35a', skin: '#e3b48a' } }
   ].map(k => Object.assign(k, { a: 0, anim: 1, at: SP.atlas(k.m), base: k.y }));
   A.hitCoach = (x, y, rad = 7) => A.coaches.find(k => Math.hypot(k.x - x, k.base - y) < rad);
   const shouting = k => Math.sin(A.time * (A.boost > 0 ? 4 : 1.4) + k.phase) > 0.45;

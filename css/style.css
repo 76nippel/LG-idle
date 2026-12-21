@@ -242,3 +242,8 @@ button { font: inherit; color: inherit; }
 .forms em { font: 22px var(--pix); font-style: normal; min-width: 2.2em; text-align: right; }
 .forms .prog i { background: var(--green); }
 #mbox input#rcode { width: 100%; font: 24px var(--pix); padding: 8px 10px; border: 0; box-shadow: var(--frame); background: #fff; margin: 6px 0; text-transform: uppercase; }
+.coaches { display: flex; gap: 12px; justify-content: center; margin-bottom: 10px; }
+.coaches div { display: grid; justify-items: center; background: var(--paper2); padding: 8px 12px; min-width: 120px; }
+.coaches canvas { image-rendering: pixelated; }
+.coaches b { font: 19px var(--pix); }
+.coaches small { color: var(--muted); }

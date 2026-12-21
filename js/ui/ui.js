@@ -89,7 +89,7 @@
     },
     track() {
       const s = st(), p = E.multParts(s), cnt = LG.actors.trainingCounts();
-      let h = `<p class="lead">400-m-Rundbahn mit sechs Bahnen und verlängerter Sprintgeraden im Westen. Gelaufen wird gegen den Uhrzeigersinn, die Ziellinie liegt auf der Ostgeraden.</p>`;
+      let h = `<p class="lead">400-m-Rundbahn mit sechs Bahnen und verlängerter Sprintgeraden im Westen. Gelaufen wird gegen den Uhrzeigersinn, die Ziellinie liegt auf der Westgeraden, dort stehen auch Kurt und Doris.</p>`;
       h += `<dl class="stats">${row('Auf der Bahn', LG.actors.runners.length + ' Läufer:innen')}${row('Teamleistung', F.rate(E.rate(s)))}${row('Stadionrunden gesamt', F.int(s.lifetime / 400))}${row('Gerade im Training', `${cnt.lap}× Dauerlauf · ${cnt.interval}× Intervalle · ${cnt.drill}× Sprints`)}</dl>`;
       h += `<h3>Bonus</h3><div class="bars">${[['Trainingsplan', p.plan], ['Team-Level', p.team], ['Erreichte Ziele', p.goals], ['Prestige', p.prestige]].map(([k, v]) => `<div><span>${k}</span><i style="--w:${Math.min(100, (v - 1) * 25 + 4)}%"></i><b>×${v.toFixed(2).replace('.', ',')}</b></div>`).join('')}</div>`;
       h += `<h3>Ausbau der Anlage</h3><ul class="list">`;
@@ -99,6 +99,18 @@
       }
       h += `</ul><p class="muted">Offline läuft das Training bis zu ${F.dur(E.offlineCapSec(s))} weiter.</p>`;
       return { title: 'Laufbahn', body: h };
+    },
+    coach() {   // Kurt Ring & Doris Scheck: Trainingsplan und allgemeine Ausbauten
+      const s = st(), p = E.multParts(s);
+      let h = `<div class="coaches">${LG.actors.coaches.map((k, i) => `<div><canvas data-co="${i}"></canvas><b>${esc(k.name)}</b><small>Trainer:in</small></div>`).join('')}</div>`;
+      h += `<p class="lead">Kurt und Doris stehen an der Ziellinie und feuern an. Bei ihnen stellst du den Trainingsplan ein und kaufst die allgemeinen Ausbauten.</p>`;
+      h += `<ul class="list">`;
+      for (const u of LG.trackUpgrades) {
+        const lvl = s.upg[u.id] || 0, c = E.upgCost(u, lvl), max = lvl >= u.max;
+        h += `<li><div><b>${esc(u.name)} <small>Stufe ${lvl}${max ? ' (max)' : ''}</small></b><span>${esc(u.desc)}</span></div>${max ? '' : btn('Kaufen<small>' + F.m(c) + '</small>', 'upg', u.id, s.meters >= c)}</li>`;
+      }
+      h += `</ul><h3>Aktueller Bonus</h3><div class="bars">${[['Trainingsplan', p.plan], ['Team-Level', p.team], ['Erreichte Ziele', p.goals], ['Prestige', p.prestige]].map(([k, v]) => `<div><span>${k}</span><i style="--w:${Math.min(100, (v - 1) * 25 + 4)}%"></i><b>×${v.toFixed(2).replace('.', ',')}</b></div>`).join('')}</div>`;
+      return { title: 'Kurt & Doris · Trainer', body: h };
     },
     team() {
       const s = st(), list = [...LG.members].sort((a, b) => LG.rarityOf(b).order - LG.rarityOf(a).order);
@@ -192,6 +204,7 @@
 
   function paintCanvases(root) {
     root.querySelectorAll('canvas[data-sp]').forEach(cv => LG.sprites.preview(cv, LG.memberById[cv.dataset.sp] || LG.memberOf({}), cv.dataset.big ? 8 : 4));
+    root.querySelectorAll('canvas[data-co]').forEach(cv => LG.sprites.preview(cv, LG.actors.coaches[cv.dataset.co].m, 6));
     root.querySelectorAll('canvas[data-pv]').forEach(cv => {
       const b = E.byId[cv.dataset.pv], [x, y, w, h] = b.rect, pad = 10;
       const sx = Math.max(0, x - pad), sy = Math.max(0, y - pad), sw = Math.min(LG.map.W - sx, w + pad * 2), sh = Math.min(LG.map.H - sy, h + pad * 2);

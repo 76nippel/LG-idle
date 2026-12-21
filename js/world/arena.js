@@ -198,7 +198,7 @@
   }
   let R = null;   // laufendes Rennen
   const A = LG.arena = { open: false };
-  let vw = 0, vh = 0, dpr = 1, rot = false, cam = { x: cx, y: cy, z: 1 }, near = false, speed = 1, confetti = [], rankT = 0;
+  let vw = 0, vh = 0, dpr = 1, rot = false, cam = { x: cx, y: cy, z: 1 }, near = false, speed = 1, confetti = [], rankT = 0, cz = 1;
   const cv = () => $('acv');
 
   A.play = function (res) {
@@ -220,7 +220,7 @@
     $('ares').hidden = true; $('ares').innerHTML = ''; $('arank').hidden = false; $('anext').hidden = true;
     $('arena').hidden = false; A.open = true;
     setSpeedBtns(); resize();
-    if (co) { const p = posOf(runners[0]); cam = { x: p.x, y: p.y, z: courseZ() }; }
+    if (co) { cz = courseZ(); const p = posOf(runners[0]); cam = { x: p.x, y: p.y, z: cz }; setSpeedBtns(); }
     LG.ui.close(); LG.audio.scene('race');
   };
   A.close = function () {
@@ -233,7 +233,10 @@
     c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr);
     rot = vh > vw * 1.1 && !(R && R.course);
   }
-  const courseZ = () => Math.max(2, Math.min(vw, vh) / 190) * (near ? 1.8 : 1);
+  const courseZ = () => Math.max(2, Math.min(vw, vh) / 190);
+  const fitZ = () => Math.min(vw / CW, (vh - 70) / CH);   // ganze Strecke sichtbar
+  const setCz = z => { cz = Math.max(fitZ(), Math.min(courseZ() * 3, z)); setSpeedBtns(); };
+  const closeView = () => (R && R.course ? cz > courseZ() * 1.4 : near);
   const baseZ = () => (rot ? Math.min(vw / AH, (vh - 120) / AW) : Math.min(vw / AW, (vh - 70) / AH));
   function l2s(x, y) {
     let u = (x - cam.x) * cam.z, v = (y - cam.y) * cam.z;
@@ -285,7 +288,9 @@
     let fx = cx, fy = cy, z = z0;
     if (R.course) {   // Kamera folgt immer: eigene vorderste Läuferin bzw. Spitze
       const focus = order.find(rn => rn.row.own && rn.d < R.m) || order.find(rn => rn.row.own) || order[0], p = posOf(focus);
-      fx = p.x; fy = p.y; z = courseZ();
+      z = cz;
+      const hw = vw / 2 / z, hh = (vh - 70) / 2 / z, cl = (v, h, W) => (h * 2 >= W ? W / 2 : Math.max(h, Math.min(W - h, v)));
+      fx = cl(p.x, hw, CW); fy = cl(p.y, hh, CH);   // nie über den Kartenrand hinaus; ganz rausgezoomt = ganze Strecke
     } else if (near) {
       const focus = order.find(rn => rn.row.own && rn.d < R.m) || order.find(rn => rn.row.own) || order[0], p = posOf(focus);
       fx = p.x; fy = p.y; z = z0 * 2.6;
@@ -333,7 +338,7 @@
     c.textAlign = 'center'; c.textBaseline = 'bottom';
     c.font = `${Math.max(13, Math.min(18, cam.z * 5))}px "Jersey 10", system-ui, sans-serif`;
     for (const rn of R.runners) {
-      if (!rn.row.own && !near) continue;
+      if (!rn.row.own && !closeView()) continue;
       const p = posOf(rn), s = l2s(p.x, p.y), label = rn.row.own ? rn.row.name : rn.row.name.split(' ').pop();
       const w = c.measureText(label).width + 8, y = s.y - cam.z * 6;
       c.fillStyle = rn.row.own ? rn.R.color : 'rgba(31,29,26,.75)'; c.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 16);
@@ -408,10 +413,26 @@
     $('ares').hidden = false; $('ares').scrollTop = 0;
   }
 
-  function setSpeedBtns() { document.querySelectorAll('#atop [data-sp]').forEach(b => b.classList.toggle('on', +b.dataset.sp === speed)); $('anear').classList.toggle('on', near); }
+  function setSpeedBtns() { document.querySelectorAll('#atop [data-sp]').forEach(b => b.classList.toggle('on', +b.dataset.sp === speed)); 
+    const co = R && R.course, b = $('anear');
+    b.textContent = !co ? 'Nah dran' : cz <= fitZ() * 1.05 ? 'Ganze Strecke' : cz > courseZ() * 1.4 ? 'Nah dran' : 'Folgen';
+    b.classList.toggle('on', co ? cz > courseZ() * 1.4 : near);
+  }
   A.init = function () {
     document.querySelectorAll('#atop [data-sp]').forEach(b => b.addEventListener('click', () => { speed = +b.dataset.sp; setSpeedBtns(); }));
-    $('anear').addEventListener('click', () => { near = !near; setSpeedBtns(); });
+    $('anear').addEventListener('click', () => {
+      if (!R || !R.course) { near = !near; setSpeedBtns(); return; }
+      const b = courseZ();   // Folgen -> Nah dran -> Ganze Strecke -> Folgen
+      setCz(cz <= fitZ() * 1.05 ? b : cz > b * 1.4 ? fitZ() : b * 1.8);
+    });
+    // Strecke: Mausrad und Zwei-Finger-Zoom
+    const acv = $('acv');
+    acv.addEventListener('wheel', e => { if (!R || !R.course) return; e.preventDefault(); setCz(cz * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    let pinch = 0;
+    const pd = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    acv.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = pd(e.touches); }, { passive: true });
+    acv.addEventListener('touchmove', e => { if (!R || !R.course || e.touches.length !== 2 || !pinch) return; e.preventDefault(); const d = pd(e.touches); setCz(cz * d / pinch); pinch = d; }, { passive: false });
+    acv.addEventListener('touchend', () => { pinch = 0; });
     $('askip').addEventListener('click', () => { if (R && !R.shown) R.t = R.end + 2.01; });
     $('anext').addEventListener('click', () => { if (R) showPodium(); });
     $('ares').addEventListener('click', e => {

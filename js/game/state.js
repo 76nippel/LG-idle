@@ -32,7 +32,7 @@
     if (o.daily && typeof o.daily === 'object') s.daily = { last: String(o.daily.last || ''), streak: Math.floor(num(o.daily.streak)), offered: String(o.daily.offered || '') };
     s.ecoV = Math.floor(num(o.ecoV)); s.redeemed = o.redeemed === true;
     s.cnt = o.cnt; s.ach = o.ach; s.tasks = o.tasks; s.board = o.board;   // von LG.extras.ensure geprüft
-    s.me = o.me; s.clubName = o.clubName;   // eigener Avatar und Vereinsname: von LG.extras.ensure geprüft
+    s.me = o.me; s.clubName = o.clubName; s.house = o.house;   // eigener Avatar und Vereinsname: von LG.extras.ensure geprüft
     s.comp = o.comp;   // Wettkämpfe: wird von LG.comp.ensure geprüft und ergänzt
     return s;
   }

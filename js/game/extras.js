@@ -81,6 +81,7 @@
       X.migrate(st);
       st.clubName = typeof st.clubName === 'string' ? st.clubName.replace(/[<>]/g, '').trim().slice(0, 30) : '';
       LG.self.apply(st);
+      st.house = [...new Set(Array.isArray(st.house) ? st.house : [])].filter(id => LG.memberById[id] && st.chars[id] > 0).slice(0, LG.comp.houseSlots(st));
       const c = st.cnt && typeof st.cnt === 'object' ? st.cnt : {};
       st.cnt = { races: num(c.races), pods: num(c.pods), builds: num(c.builds), trains: num(c.trains), tasks: num(c.tasks), wins: num(c.wins) };
       if (st.comp) {   // Rennen von vor den Zählern mitnehmen

@@ -168,25 +168,28 @@
   function icon(c, rows, x, y, pal) { rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') { c.fillStyle = pal[ch]; c.fillRect(x + i, y + j, 1, 1); } })); }
   A.drawOverlays = function (c, st, sel) {
     const t = A.time, money = st.meters, lvlTeam = LG.eco.level(st);
-    for (const b of LG.buildings) {
-      const [x, y, w, h] = b.rect, lvl = st.buildings[b.id] || 0, cx = x + (w >> 1);
+    const wings = LG.buildings.filter(b => b.kind === 'wing'), built = wings.filter(b => st.buildings[b.id] > 0);
+    const houseB = { rect: LG.houseRect, kind: 'wing', id: 'west_1' };   // Athletenhaus: ein gemeinsames Symbol für alle Stockwerke
+    for (const b of LG.buildings.filter(b => b.kind !== 'wing').concat([houseB])) {
+      const [x, y, w, h] = b.rect, wingHouse = b === houseB, cx = x + (w >> 1);
+      const lvl = wingHouse ? built.length : st.buildings[b.id] || 0;
       if (!lvl) {
-        if (b.kind !== 'plot') { c.fillStyle = 'rgba(28,26,36,.45)'; c.fillRect(x, y, w, h); }
-        const ready = LG.eco.canUnlock(st, b);
+        if (b.kind !== 'plot' && !wingHouse) { c.fillStyle = 'rgba(28,26,36,.45)'; c.fillRect(x, y, w, h); }
+        const ready = LG.eco.canUnlock(st, wingHouse ? wings[0] : b);
         icon(c, LOCK, cx - 2, y + (h >> 1) - 4 + (ready ? Math.round(Math.sin(t * 5)) : 0), { d: '#2b2b2e', g: ready ? '#3f8f3a' : '#8a6b20', y: ready ? '#7fd06a' : '#e6b84a' });
       } else {
         // Fahne in Shirtfarbe der Bewohner:in
-        const fx = x + 3, fy = y + 2, col = LG.memberOf(b).shirt, wv = Math.floor(t * 4 + x) % 2;
+        const fx = x + 3, fy = y + 2, col = wingHouse ? '#c43c2e' : LG.memberOf(b).shirt, wv = Math.floor(t * 4 + x) % 2;
         c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(fx - 1, fy + 1, 1, 7);
         c.fillStyle = '#2b2b2e'; c.fillRect(fx, fy - 1, 1, 8);
         c.fillStyle = col; c.fillRect(fx + 1, fy - 1, 4, 2); c.fillRect(fx + 1 + wv, fy + 1, 4 - wv, 1);
-        if (money >= LG.eco.upCost(b, lvl)) {
+        if (wingHouse ? built.some(q => money >= LG.eco.upCost(q, st.buildings[q.id])) || wings.some(q => !st.buildings[q.id] && LG.eco.canUnlock(st, q)) : money >= LG.eco.upCost(b, lvl)) {
           const ay = y - 6 + Math.round(Math.sin(t * 4 + x) * 1.5);
           icon(c, ['..a..', '.aaa.', 'aaaaa', '.aaa.', '.aaa.'], cx - 2, ay, { a: '#4fd05a' });
           c.fillStyle = '#1d5a22'; c.fillRect(cx - 2, ay + 5, 5, 1);
         }
       }
-      if (sel && sel.type === 'b' && sel.id === b.id && Math.floor(t * 3) % 2) {
+      if (sel && sel.type === 'b' && (wingHouse ? wings.some(q => q.id === sel.id) : sel.id === b.id) && Math.floor(t * 3) % 2) {
         c.strokeStyle = '#ffe36b'; c.lineWidth = 1; c.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
       }
     }

@@ -83,6 +83,7 @@
     if (charts.length) h += `<h3>Verlauf deiner Zeiten</h3><div class="pbcharts">${charts.join('')}</div><p class="muted">Jeder Punkt ist ein Rennen, die Linie zeigt die Bestzeit. Weiter oben = schneller.</p>`;
     const q = Object.entries(rec.quals).flatMap(([d, l]) => l.map(k => LV[k].short + ' ' + D[d].name));
     h += `<dl class="stats">${row('Qualifiziert für', q.length ? q.join(', ') : '–')}</dl>`;
+    if (K.inHouse(s, c.id)) { const hb = K.houseBonus(s); h += `<p class="muted">Wohnt im Athletenhaus: −${Math.round((1 - hb.rest) * 100)} % Regeneration, +${Math.round((hb.train - 1) * 100)} % schnelleres Distanztraining.</p>`; }
     h += `<h3>Distanztraining</h3><p class="muted">Wähle, welche Distanzen trainiert werden. Der Trainingsstand (1–100) steigt mit der Zeit, auch offline, und wird auf die gewählten Distanzen aufgeteilt. Nicht trainierte Distanzen sinken langsam. Er wirkt direkt auf die Rennzeiten.</p><ul class="list forms">${prof.map(d => { const f = K.form(s, c.id, d), on = rec.focus.includes(d); return `<li data-act="focusd" data-id="${esc(c.id + '|' + d)}" class="${on ? 'on' : ''}"><i class="chk">${on ? '✓' : ''}</i><div><b>${D[d].name}</b><i class="prog"><i style="width:${f}%"></i></i></div><em>${f}</em></li>`; }).join('')}</ul>`;
     const weeks = K.nowWeek(s) - rec.prepWeek;
     h += `<h3>Vorbereitung</h3><div class="tabs">${Object.entries(LG.compPrep).map(([k, p]) => `<button class="btn ${rec.prep === k ? '' : 'alt'}" data-act="prep" data-id="${esc(c.id + '|' + k)}">${p.name.split(' ')[0]}</button>`).join('')}</div>`;
@@ -161,6 +162,10 @@
       h += `<p class="lead">${E.team(s).length} von ${LG.members.length} im Team. Tippe auf eine Karte für Details.</p><div class="cards">${list.map(c => card(c, s, false)).join('')}</div>`;
       h += `<p class="muted">Mythic: noch keine Charaktere (ab Team-Level ${LG.rarities.mythic.level}, ${F.m(LG.rarities.mythic.unlock)}).</p><h3>Gebäude</h3><ul class="list team">`;
       for (const b of LG.buildings) {
+        if (b.kind === 'wing') {   // Athletenhaus nur einmal
+          if (b.id === 'west_1') h += `<li data-act="focus" data-id="west_1" class="${K.houseFloors(s) ? '' : 'locked'}"><span class="hico"></span><div><b>Athletenhaus</b><span>${s.house.length} von ${K.houseSlots(s)} Plätzen belegt</span></div><em>${K.houseFloors(s) ? K.houseFloors(s) + ' Stockwerke' : 'ab Level ' + b.unlock.level}</em></li>`;
+          continue;
+        }
         const lvl = s.buildings[b.id] || 0, m = LG.memberOf(b);
         h += `<li data-act="focus" data-id="${esc(b.id)}" class="${lvl ? '' : 'locked'}"><canvas data-sp="${esc(m.id)}"></canvas><div><b>${esc(b.name)}</b><span>Bewohner:in: ${esc(m.name)}</span></div><em>${lvl ? 'Stufe ' + lvl + '<br>' + F.rate(E.bRate(b, lvl) * E.mult(s)) : 'ab Level ' + b.unlock.level + '<br>' + F.m(b.unlock.cost)}</em></li>`;
       }
@@ -248,6 +253,26 @@
       }
       return { title: 'Ziele', body: h + '</ul>' };
     },
+    house() {
+      const s = st(), wings = LG.buildings.filter(b => b.kind === 'wing'), floors = K.houseFloors(s), slots = K.houseSlots(s), hb = K.houseBonus(s), mult = E.mult(s);
+      let h = `<p class="lead">Im Athletenhaus wohnen bis zu 9 Läufer:innen. Wer hier wohnt, erholt sich schneller nach Rennen und verbessert sich schneller im Distanztraining. Je weiter das Haus ausgebaut ist, desto stärker.</p>`;
+      h += `<dl class="stats">${row('Stockwerke', `${floors} von ${wings.length}`)}${row('Hausstufe', K.houseLevel(s))}${row('Plätze', `${s.house.length} von ${slots}`)}${row('Erholung', floors ? `−${Math.round((1 - hb.rest) * 100)} % Regenerationszeit` : '–')}${row('Verbesserung', floors ? `+${Math.round((hb.train - 1) * 100)} % schnelleres Distanztraining` : '–')}</dl>`;
+      if (floors) {
+        h += `<h3>Bewohner:innen</h3><ul class="list noms">`;
+        for (const c of E.team(s)) {
+          const inH = s.house.includes(c.id), R = LG.rarityOf(c);
+          h += `<li style="--rc:${R.color}" class="${inH ? 'on' : ''}"><canvas data-sp="${esc(c.id)}"></canvas><div><b>${esc(c.name)} <small class="rc">${R.name}</small></b><span>${inH ? 'wohnt im Haus' : 'wohnt woanders'}</span></div>${inH ? btn('Auszug', 'hout', c.id, true, 'alt') : btn('Einziehen', 'hin', c.id, s.house.length < slots)}</li>`;
+        }
+        h += `</ul>`;
+      }
+      h += `<h3>Stockwerke</h3><ul class="list">`;
+      for (const b of wings) {
+        const lvl = s.buildings[b.id] || 0, okL = E.level(s) >= b.unlock.level;
+        h += `<li class="${lvl ? '' : 'locked'}"><div><b>${esc(b.name.replace('Athletenhaus · ', ''))}${lvl ? ` <small>Stufe ${lvl}</small>` : ''}</b><span>${lvl ? F.rate(E.bRate(b, lvl) * mult) : `ab Team-Level ${b.unlock.level}`}</span></div>${lvl ? btn('Ausbauen<small>' + F.m(E.upCost(b, lvl)) + '</small>', 'up', b.id, s.meters >= E.upCost(b, lvl)) : btn('Bauen<small>' + F.m(b.unlock.cost) + '</small>', 'unlock', b.id, okL && s.meters >= b.unlock.cost)}</li>`;
+      }
+      h += `</ul><p class="muted">Jedes Stockwerk bringt Trainingskilometer wie ein Gebäude und einen Platz mehr (bis 9). Jede Ausbaustufe macht Erholung und Verbesserung stärker: bis −50 % Regeneration und +150 % Distanztraining.</p>`;
+      return { title: 'Athletenhaus', body: h };
+    },
     shop() {
       const s = st(), c = s.comp;
       let h = `<p class="lead">Mit Preisgeld aus Wettkämpfen kaufst du Mystery-Boxen oder gezielt Ausrüstung. Ausrüstung gilt für das ganze Team und macht alle schneller.</p>`;
@@ -334,7 +359,9 @@
     else if (act === 'upg') { if (E.buyUpg(s, E.upgById[id])) g().onChange('upg'); }
     else if (act === 'open-m') { g().select({ type: 'm', id, follow: true }); UI.open('member', id); return; }
     else if (act === 'open-b') { g().select({ type: 'b', id }); g().focus(b); UI.open('building', id); return; }
-    else if (act === 'focus') { g().select({ type: 'b', id }); g().focus(b); UI.open('building', id); return; }
+    else if (act === 'focus') { g().select({ type: 'b', id }); g().focus(b); UI.open(b.kind === 'wing' ? 'house' : 'building', id); return; }
+    else if (act === 'hin') { if (s.house.length < K.houseSlots(s) && !s.house.includes(id) && s.chars[id] > 0) { s.house.push(id); LG.store.save(s); } }
+    else if (act === 'hout') { s.house = s.house.filter(x => x !== id); LG.store.save(s); }
     else if (act === 'save') { UI.toast(LG.store.save(s) ? 'Gespeichert.' : 'Speichern in diesem Browser nicht möglich – nutze den Code.'); }
     else if (act === 'export') {
       const code = LG.store.exportCode(s);

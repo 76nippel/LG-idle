@@ -32,9 +32,9 @@
       st.cnt.builds++;
       if (kind === 'unlock') {
         A.sync(st);
-        UI.toast(`${b.name} freigeschaltet! Hier wohnt ${LG.memberOf(b).name}.`, 'good');
+        UI.toast(b.kind === 'wing' ? `${b.name} gebaut! Im Athletenhaus ist jetzt Platz für ${LG.comp.houseSlots(st)}.` : `${b.name} freigeschaltet! Hier wohnt ${LG.memberOf(b).name}.`, 'good');
       }
-      if (b && b.kind === 'plot' || kind === 'unlock') staticCv = M.buildStatic(st);
+      if (b && (b.kind === 'plot' || b.kind === 'wing') || kind === 'unlock') staticCv = M.buildStatic(st);
       if (b) { const [x, y, w] = b.rect; floats.push({ x: x + w / 2, y, t: 0, text: kind === 'unlock' ? 'Neu!' : 'Stufe ' + st.buildings[b.id] }); }
       LG.store.save(st); UI.hud(true);
     },
@@ -138,6 +138,7 @@
     const k = A.hitCoach(w.x, w.y, Math.max(7, 20 / cam.z));
     if (k) { sel = null; UI.open('coach'); return; }
     const b = M.hitBuilding(w.x, w.y);
+    if (b && b.kind === 'wing') { sel = { type: 'b', id: b.id }; UI.open('house'); return; }
     if (b) { sel = { type: 'b', id: b.id }; UI.open('building', b.id); return; }
     if (M.onTrackArea(w.x, w.y)) { sel = { type: 'track' }; G.cheer(w.x, w.y); UI.open('track'); return; }
     sel = null; UI.close();
@@ -258,7 +259,7 @@
     LG.weather.draw(ctx, vw, vh, fdt);
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     let label = null;
-    if (sel && sel.type === 'b') { const b = E.byId[sel.id], [x, y, w] = b.rect; label = { x: x + w / 2, y: y - 4, t: b.name }; }
+    if (sel && sel.type === 'b') { const b = E.byId[sel.id], [x, y, w] = b.rect; label = { x: x + w / 2, y: y - 4, t: b.kind === 'wing' ? 'Athletenhaus' : b.name }; }
     if (sel && sel.type === 'm') { const r = A.runners.find(q => q.c.id === sel.id); if (r) label = { x: r.x, y: r.y - 12, t: r.c.name }; }
     if (label) {
       const p = w2s(label.x, label.y);

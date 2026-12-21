@@ -303,3 +303,4 @@ body:has(#panel:not([hidden])) #toasts { top: auto; bottom: calc(env(safe-area-i
 .pbc { margin: 0; padding: 8px; background: #fff; box-shadow: var(--frame); }
 .pbc figcaption { font: 17px var(--pix); display: flex; justify-content: space-between; }
 .pbc svg { width: 100%; height: auto; display: block; }
+.hico { width: 30px; height: 26px; flex: none; background: linear-gradient(90deg, #c96a5a 50%, #b8574a 50%); box-shadow: var(--frame); }

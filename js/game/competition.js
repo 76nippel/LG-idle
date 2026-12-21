@@ -33,19 +33,19 @@
     if (!LG.compPrep[r.prep]) r.prep = 'normal';
     if (!r.form || typeof r.form !== 'object') r.form = {};
     if (!Array.isArray(r.focus)) r.focus = [];
-    updForm(r, LG.memberById[id]);
+    updForm(r, LG.memberById[id], K.inHouse(st, id) ? K.houseBonus(st).train : 1);
     return r;
   };
 
   // Distanztraining: gewählte Distanzen steigen (mit abnehmendem Zuwachs), die anderen sinken langsam
-  function updForm(r, c) {
+  function updForm(r, c, mult = 1) {
     const F = CC.form, now = Date.now(), h = r.formT ? Math.min(24 * 14, (now - r.formT) / 3600e3) : 0;
     r.formT = now;
     if (!c) return;
     const focus = r.focus.filter(d => K.profile(c).includes(d));
     for (const d of K.profile(c)) {
       let v = typeof r.form[d] === 'number' && isFinite(r.form[d]) ? r.form[d] : F.start;
-      if (focus.includes(d)) v = 100 - (100 - v) * Math.exp(-h * F.gainPerHour / focus.length / 100);
+      if (focus.includes(d)) v = 100 - (100 - v) * Math.exp(-h * F.gainPerHour * mult / focus.length / 100);
       else v = Math.max(F.floor, v - h * F.decayPerHour);
       r.form[d] = Math.max(1, Math.min(100, v));
     }
@@ -192,7 +192,7 @@
   K.restMs = (st, id) => Math.max(0, num(K.rec(st, id).restUntil) - Date.now());
   K.restMinutes = function (st, c, ev, dist) {
     const prep = K.rec(st, c.id).prep, f = prep === 'regeneration' ? 0.6 : prep === 'intensiv' ? 1.25 : 1;
-    return CC.recoverMin[dist] * (ev.champ ? 1.5 : 1) * (1 + LV[ev.lvl].order * 0.25) * f * (1.15 - c.stats.con * 0.03);
+    return (K.inHouse(st, c.id) ? K.houseBonus(st).rest : 1) * CC.recoverMin[dist] * (ev.champ ? 1.5 : 1) * (1 + LV[ev.lvl].order * 0.25) * f * (1.15 - c.stats.con * 0.03);
   };
   // Mystery-Box öffnen: Seltenheit nach Chancen, dann zufällige Ausrüstung dieser Seltenheit; doppelt = 30 % zurück
   K.openBox = function (st, boxId, rnd = Math.random) {
@@ -214,6 +214,12 @@
     if (!it || st.comp.items.includes(id) || st.comp.cash < p) return null;
     st.comp.cash -= p; st.comp.items.push(id); return it;
   };
+  // Athletenhaus: Stockwerke = alte Häuser West 1–7. Hausstufe = Summe ihrer Ausbaustufen
+  K.houseFloors = st => LG.buildings.filter(b => b.kind === 'wing' && st.buildings[b.id] > 0).length;
+  K.houseLevel = st => LG.buildings.reduce((a, b) => a + (b.kind === 'wing' ? st.buildings[b.id] || 0 : 0), 0);
+  K.houseSlots = st => (K.houseFloors(st) ? Math.min(9, 2 + K.houseFloors(st)) : 0);
+  K.inHouse = (st, id) => Array.isArray(st.house) && st.house.includes(id);
+  K.houseBonus = st => { const L = K.houseLevel(st); return { rest: Math.max(0.5, 1 - 0.004 * L), train: 1 + Math.min(1.5, 0.008 * L) }; };
   K.club = st => st.clubName || 'LG Region Regensburg';
   K.RIVAL = { club: 'TSV Isarwölfe', names: ['Lukas Brandl', 'Felix Moosbauer', 'Simon Rieger', 'Jakob Huber', 'Tobias Wimmer'] };
   // Sichtbare Ausrüstung: goldenes Trikot und Schuhfarbe passend zum Untergrund (Training = beste Schuhe)

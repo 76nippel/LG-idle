@@ -310,6 +310,26 @@
     R(c, '#5a3a24', x + (w >> 1) - 2, hy + hh, 4, 2);
     for (let i = 0; i < 6; i++) { c.fillStyle = ['#e8c54a', '#d9608a', '#f3f0e2'][i % 3]; c.fillRect(x + 4 + i * 2, y + h - 6 + (i % 2), 1, 1); c.fillRect(x + w - 6 - i, y + 34 + (i % 3), 1, 1); }
   }
+  // Athletenhaus: ein großes Haus, jedes gebaute Stockwerk wird als Fensterreihe sichtbar
+  function athleteHouse(c, st) {
+    const [x, y, w, h] = LG.houseRect, floors = LG.buildings.filter(b => b.kind === 'wing' && st.buildings[b.id] > 0).length;
+    if (!floors) { plotEmpty(c, { rect: [x + 18, y + 70, 54, 54] }); return; }
+    R(c, '#6e9b44', x, y, w, h);
+    R(c, '#cbbd9c', x + (w >> 1) - 3, y + h - 34, 6, 34);   // Weg zur Tür
+    const hx = x + 8, hy = y + 10, hw = w - 16, hh = h - 48;
+    shadowRect(c, hx, hy, hw, hh, 4);
+    R(c, '#3e3a36', hx, hy, hw, hh); R(c, '#b8574a', hx + 1, hy + 1, hw - 2, hh - 2);
+    R(c, '#c96a5a', hx + 1, hy + 1, (hw >> 1) - 1, hh - 2);   // Satteldach, linke Hälfte heller
+    R(c, '#8d3f35', hx + (hw >> 1), hy + 1, 1, hh - 2);
+    const rows = 7, rh = Math.floor((hh - 8) / rows);
+    for (let f = 0; f < rows; f++) {   // Dachfenster je Stockwerk (gebaut = erleuchtet)
+      const yy = hy + hh - 6 - (f + 1) * rh, on = f < floors;
+      for (const xx of [hx + 6, hx + 14, hx + hw - 20, hx + hw - 12]) { R(c, '#2b2622', xx, yy, 6, 4); R(c, on ? '#ffe9a6' : '#5a514a', xx + 1, yy + 1, 4, 2); }
+    }
+    R(c, '#f3ecdf', hx + (hw >> 1) - 12, hy + hh - 2, 24, 6); R(c, '#1f1d1a', hx + (hw >> 1) - 11, hy + hh - 1, 22, 4);   // Schild
+    c.fillStyle = '#f3ecdf'; for (let i = 0; i < 9; i++) c.fillRect(hx + (hw >> 1) - 9 + i * 2, hy + hh + 1, 1, 1);
+    for (let i = 0; i < 10; i++) { c.fillStyle = ['#e8c54a', '#d9608a', '#f3f0e2'][i % 3]; c.fillRect(x + 4 + (i % 5) * 3, y + h - 10 + (i % 2) * 3, 1, 1); c.fillRect(x + w - 18 + (i % 5) * 3, y + h - 12 + (i % 3) * 2, 1, 1); }
+  }
   function plotEmpty(c, b) {
     const [x, y, w, h] = b.rect;
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) { c.fillStyle = h2(xx, yy, 41) < 0.25 ? '#8f7650' : '#a48a61'; c.fillRect(xx, yy, 1, 1); }
@@ -426,6 +446,7 @@
   function drawBuilding(c, b, lvl) {
     rnd = mulberry(b.id.length * 97 + b.rect[0]);
     if (b.kind === 'plot') { lvl ? cottage(c, b, LG.memberOf(b)) : plotEmpty(c, b); return; }
+    if (b.kind === 'wing') return;   // wird einmal als Athletenhaus gezeichnet
     (BDRAW[b.id] || ((cc) => flatRoof(cc, ...b.rect, ROOF.light)))(c, b, lvl);
   }
 
@@ -438,6 +459,7 @@
     c.drawImage(ground, 0, 0);
     drawDecor(c);
     for (const b of LG.buildings) drawBuilding(c, b, st.buildings[b.id] || 0);
+    athleteHouse(c, st);
     for (const t of trees) drawTree(c, t);
     return cv;
   }

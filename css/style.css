@@ -314,11 +314,11 @@ h3.rh { border-left: 6px solid var(--rc); padding-left: 8px; }
 #atime[hidden] { display: none; }
 #atime b { grid-column: 1 / -1; justify-self: center; font: 30px var(--pix); color: #fff; background: rgba(31,29,26,.88); padding: 4px 14px; }
 #atime .tb { grid-column: 2; grid-row: 2; position: relative; width: 46px; height: min(52vh, 420px); box-shadow: 0 0 0 4px #1f1d1a, 0 0 0 7px #f3ecdf;
-  background: linear-gradient(#d8372f 0 calc(50% - var(--y)), #e8c23a 0 calc(50% - var(--g)), #3fae3a 0 calc(50% + var(--g)), #e8c23a 0 calc(50% + var(--y)), #d8372f 0); }
+  background: linear-gradient(#d8372f 0 calc(50% - var(--y)), #e8c23a 0 calc(50% - var(--g)), #3fae3a 0 calc(50% - var(--b)), #2f8fff 0 calc(50% + var(--b)), #3fae3a 0 calc(50% + var(--g)), #e8c23a 0 calc(50% + var(--y)), #d8372f 0); }
 #atime .tb i { position: absolute; left: -10px; right: -10px; top: var(--p, 0%); height: 6px; margin-top: -3px; background: #fff; box-shadow: 0 0 0 2px #1f1d1a; }
 #atime em { grid-column: 1; grid-row: 2; justify-self: center; font: 54px var(--pix); font-style: normal; color: #fff; text-shadow: 0 4px 0 #1f1d1a; }
 #atime small { grid-column: 1 / -1; justify-self: center; font: 18px var(--pix); color: #fff; background: rgba(31,29,26,.75); padding: 2px 10px; }
-#atime.q-green em { color: #7fe07f; } #atime.q-yellow em { color: #ffd34a; } #atime.q-red em { color: #ff6b5a; }
+#atime.q-blue em { color: #6cc4ff; } #atime.q-green em { color: #7fe07f; } #atime.q-yellow em { color: #ffd34a; } #atime.q-red em { color: #ff6b5a; }
 
 /* Mystery-Box öffnen */
 .bopen { position: relative; height: 300px; display: grid; place-items: center; text-align: center; overflow: hidden; cursor: pointer; }

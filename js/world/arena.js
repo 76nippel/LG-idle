@@ -201,19 +201,19 @@
 
   // ---------- Timing-Leiste: oben und unten rot, dann gelb, in der Mitte grün. Tippen stoppt den Balken ----------
   let TM = null;
-  const QUAL = { green: 'PERFEKT!', yellow: 'GUT', red: 'DANEBEN' };
+  const QUAL = { blue: 'IDEAL!', green: 'PERFEKT!', yellow: 'GUT', red: 'DANEBEN' };
   function timing(label, men, cb) {
-    TM = { label, t: 0, cb, g: 0.08 + 0.008 * (men || 5), y: 0.45, per: 1.5 };
+    TM = { label, t: 0, cb, b: 0.05 + 0.002 * (men || 5), g: 0.08 + 0.008 * (men || 5), y: 0.45, per: 1.5 };   // b = kleiner blauer Idealbereich (Philipp)
     const el = $('atime'); el.hidden = false; el.className = ''; el.querySelector('b').textContent = label; el.querySelector('em').textContent = 'Tippen!';
-    el.style.setProperty('--g', (TM.g * 100).toFixed(1) + '%'); el.style.setProperty('--y', (TM.y * 100).toFixed(1) + '%');
+    for (const k of ['b', 'g', 'y']) el.style.setProperty('--' + k, (TM[k] * 50).toFixed(2) + '%');   // x ∈ [-1, 1] liegt auf der halben Balkenhöhe
   }
   const tmPos = () => { const u = (TM.t / TM.per) % 1; return u < 0.5 ? -1 + 4 * u : 3 - 4 * u; };   // -1 (oben) … 1 (unten)
   function tmResolve(forced) {
     if (!TM) return;
-    const x = tmPos(), q = forced || (Math.abs(x) < TM.g ? 'green' : Math.abs(x) < TM.y ? 'yellow' : 'red'), cb = TM.cb, el = $('atime');
+    const x = tmPos(), q = forced || (Math.abs(x) < TM.b ? 'blue' : Math.abs(x) < TM.g ? 'green' : Math.abs(x) < TM.y ? 'yellow' : 'red'), cb = TM.cb, el = $('atime');
     TM = null;
     el.querySelector('em').textContent = forced ? 'zu langsam' : q === 'red' ? (x < 0 ? 'ZU FRÜH!' : 'ZU SPÄT!') : QUAL[q];
-    el.className = 'q-' + q; LG.audio.sfx(q === 'green' ? 'roar' : 'finish');
+    el.className = 'q-' + q; LG.audio.sfx(q === 'blue' || q === 'green' ? 'roar' : 'finish'); if (q === 'blue') LG.audio.sfx('fanfare');
     setTimeout(() => { if (!TM) { el.hidden = true; el.className = ''; } }, 650);
     cb(q);
   }
@@ -269,7 +269,7 @@
       const own = runners.filter(rn => rn.row.own), next = i => {
         if (!R || !R.hold) return;
         if (i >= own.length) { R.hold = false; return; }
-        const rn = own[i]; timing('Start · ' + rn.row.name, LG.memberById[rn.row.id].stats.men, q => { setDP(rn, { green: 1.5, yellow: 0, red: -2.5 }[q]); setTimeout(() => next(i + 1), 500); });
+        const rn = own[i]; timing('Start · ' + rn.row.name, LG.memberById[rn.row.id].stats.men, q => { setDP(rn, { blue: 3, green: 1.5, yellow: 0, red: -2.5 }[q]); setTimeout(() => next(i + 1), 500); });
       };
       setTimeout(() => next(0), 600);
     }
@@ -370,7 +370,7 @@
       const lead = order.find(rn => rn.row.own && !rn.fin && !rn.kickDone);
       if (lead && lead.d >= R.m - R.kickZone && !TM && !R.skipped) {
         R.inKick = true; lead.kickDone = true;
-        timing('Endspurt · ' + lead.row.name, LG.memberById[lead.row.id].stats.men, q => kick(lead, { green: 2.5, yellow: 0.5, red: -2 }[q]));
+        timing('Endspurt · ' + lead.row.name, LG.memberById[lead.row.id].stats.men, q => kick(lead, { blue: 4.5, green: 2.5, yellow: 0.5, red: -2 }[q]));
       }
       if (R.inKick && R.runners.every(rn => !rn.row.own || rn.fin)) R.inKick = false;
     }
@@ -601,11 +601,11 @@
     }
     return st;
   }
-  // Weite eines eigenen Versuchs nach Timing: grün = volle Leistung, gelb = 95 %, rot = ungültig
+  // Weite eines eigenen Versuchs nach Timing: blau = +3 %, grün = volle Leistung, gelb = 95 %, rot = ungültig
   function ownMark(rn, q) {
     if (q === 'red') return null;
     const best = -rn.row.time || 0;
-    return Math.round(best * (q === 'green' ? 1 : 0.95) * (0.985 + 0.015 * R.rnd()) * 100) / 100;
+    return Math.round(best * (q === 'blue' ? 1.03 : q === 'green' ? 1 : 0.95) * (0.985 + 0.015 * R.rnd()) * 100) / 100;
   }
   const TAKE = { h: 0.5, v: 0.5, t: 0.45 };   // Zeitpunkt im Versuch, an dem getimt wird
   function fieldFrame(c, dt) {

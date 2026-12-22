@@ -214,7 +214,7 @@
       const L = LV[ev.lvl], gds = inGrp(ev, cgrp) ? ev.d.filter(d => D[d].g === cgrp) : ev.d, dist = evDist[id] && gds.includes(evDist[id]) ? evDist[id] : gds[0], now = K.canStart(s, ev), past = ev.w < K.nowWeek(s);
       let h = `<p class="evhead">${badge(ev)} <span>${L.name}${ev.champ ? ' · Meisterschaft' : ''}${ev.indoor ? ' · Halle' : ''}</span></p>`;
       const win = (L.reward.base + E.rate(s) * L.reward.sec);
-      h += `<dl class="stats">${row('Datum', K.dateStr(ev.date) + ', ' + ev.time + ' Uhr')}${row('Ort', esc(ev.city))}${row('Disziplinen', gds.map(d => D[d].name).join(', ') + (gds.length < ev.d.length ? `<br><small class="muted">dazu ${ev.d.length - gds.length} aus anderen Rubriken</small>` : ''))}${row('Zugang', E.level(s) >= L.minTeam ? `<span class="ok">ab Team-Level ${L.minTeam}</span>` : `<span class="no">ab Team-Level ${L.minTeam} (du: ${E.level(s)})</span>`)}${row('Normen', L.normF ? gds.map(d => D[d].name + ' ' + K.fmt(K.norm(ev.lvl, d))).join('<br>') : 'keine, offen für alle')}${row('Startplätze', `${ev.slots} eigene je Rubrik`)}${row('Feld', L.field + ' Gegner:innen')}${row('Sieg bringt', `${F.m(win)} · ${F.int(L.reward.xp)} XP · ${L.reward.prestige} Prestige`)}${row('Wetter jetzt', ev.indoor ? 'Halle, kein Einfluss' : wxText())}</dl>`;
+      h += `<dl class="stats">${row('Datum', K.dateStr(ev.date) + ', ' + ev.time + ' Uhr')}${row('Ort', esc(ev.city))}${row('Disziplinen', gds.map(d => D[d].name).join(', ') + (gds.length < ev.d.length ? `<br><small class="muted">dazu ${ev.d.length - gds.length} aus anderen Rubriken</small>` : ''))}${row('Zugang', E.level(s) >= L.minTeam ? `<span class="ok">ab Team-Level ${L.minTeam}</span>` : `<span class="no">ab Team-Level ${L.minTeam} (du: ${E.level(s)})</span>`)}${row('Normen', L.normF ? gds.map(d => D[d].name + ' ' + K.fmt(K.norm(ev.lvl, d))).join('<br>') : 'keine, offen für alle')}${row('Startplätze', `${ev.slots} eigene je Disziplin`)}${row('Feld', L.field + ' Gegner:innen')}${row('Sieg bringt', `${F.m(win)} · ${F.int(L.reward.xp)} XP · ${L.reward.prestige} Prestige`)}${row('Wetter jetzt', ev.indoor ? 'Halle, kein Einfluss' : wxText())}</dl>`;
       h += `<div class="tabs">${gds.map(d => `<button class="btn ${d === dist ? '' : 'alt'}" data-act="evd" data-id="${esc(id + '|' + d)}">${D[d].name}${K.isDone(s, ev, d) ? ' ✓' : ''}</button>`).join('')}</div>`;
       const key = ev.id + '|' + dist;
       if (K.isDone(s, ev, dist)) {
@@ -241,7 +241,7 @@
         const ok = sel.length > 0 && sel.length + used.length <= ev.slots;
         h += `<div class="buy">${btn(`${D[dist].kind === 'run' ? 'Rennen' : 'Wettkampf'} starten<small>${sel.length} von ${ev.slots - used.length} nominiert</small>`, 'race', key, ok, 'red')}</div>`;
       } else h += `<p class="muted">Dieser Wettkampf ist noch zu weit weg. Starten kannst du alles aus der laufenden Saison und den nächsten ${LG.compConfig.aheadWeeks} Wochen.</p>`;
-      h += `<p class="muted">Die Chancen sind geschätzt. Die Leistung ergibt sich aus Attributen, Trainingsstufe, Wettkampferfahrung, Ausrüstung, Vorbereitung und Tagesform. Pro Wettkampf und Rubrik startet nur eine eigene Person.</p><p class="muted"><b>Timing:</b> ${{ lauf: 'Kurz vor dem Ziel wird das Rennen langsam. Tippe den Endspurt, wenn der Balken im grünen Feld ist. Zu früh im Roten und die Person geht ein.', sprint: 'Tippe den Start, wenn der Balken im grünen Feld ist. Rot heißt Fehlstart oder verschlafen.', sprung: 'Tippe den Absprung im grünen Feld. Rot heißt übertreten bzw. gerissen.', wurf: 'Tippe den Abwurf im grünen Feld. Rot heißt ungültig.' }[D[dist].g]} Mentality macht das grüne Feld etwas breiter.</p>`;
+      h += `<p class="muted">Die Chancen sind geschätzt. Die Leistung ergibt sich aus Attributen, Trainingsstufe, Wettkampferfahrung, Ausrüstung, Vorbereitung und Tagesform. Pro Disziplin startet eine eigene Person. Andere Disziplinen im selben Wettkampf kannst du danach extra laufen.</p><p class="muted"><b>Timing:</b> ${{ lauf: 'Kurz vor dem Ziel wird das Rennen langsam. Tippe den Endspurt, wenn der Balken im grünen Feld ist. Zu früh im Roten und die Person geht ein.', sprint: 'Tippe den Start, wenn der Balken im grünen Feld ist. Rot heißt Fehlstart oder verschlafen.', sprung: 'Tippe den Absprung im grünen Feld. Rot heißt übertreten bzw. gerissen.', wurf: 'Tippe den Abwurf im grünen Feld. Rot heißt ungültig.' }[D[dist].g]} Mentality macht das grüne Feld etwas breiter.</p>`;
       return { title: ev.name, body: h };
     },
     goals(tab = 'goals') {
@@ -480,7 +480,7 @@
       if (sel.includes(cid)) sel.splice(sel.indexOf(cid), 1);
       else if (sel.length + K.nominatedElsewhere(s, ev, d).length < ev.slots) sel.push(cid);
       else if (sel.length === 1 && K.nominatedElsewhere(s, ev, d).length + 1 === ev.slots) sel[0] = cid;   // bei einem Platz: tauschen statt meckern
-      else UI.toast(ev.slots === 1 ? 'Nur eine Person pro Wettkampf.' : `Höchstens ${ev.slots} Startplätze.`);
+      else UI.toast(ev.slots === 1 ? 'Nur eine Person pro Disziplin.' : `Höchstens ${ev.slots} Startplätze.`);
     } else if (act === 'race') {
       const [eid, d] = id.split('|'), ev = K.findEvent(s, eid), ids = [...new Set(nomSel[id] || [])];
       if (!K.canRun(s, ev, d, ids)) { UI.toast('Start nicht möglich.'); }

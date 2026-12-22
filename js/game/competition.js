@@ -108,7 +108,7 @@
   K.norm = (lvl, dist) => (LV[lvl].normF ? Math.round(K.timeOf(dist, 100 - (LV[lvl].normF - 1) / CC.timeK) * 100) / 100 : null);
   K.qualified = (st, c, lvl, dist) => { const n = K.norm(lvl, dist); if (!n) return true; const pb = K.rec(st, c.id).pb[dist]; return !!pb && pb <= n; };
   // Startplätze gelten je Rubrik (Lauf, Sprint & Hürden, Sprung, Wurf)
-  K.nominatedElsewhere = (st, ev, dist) => ev.d.filter(x => x !== dist && D[x].g === D[dist].g).flatMap(x => st.comp.done[ev.id + '|' + x] || []);
+  K.nominatedElsewhere = () => [];   // Philipp: Startplätze gelten je Disziplin, gelaufene Disziplinen blockieren keine andere
   K.eligible = function (st, ev, c, dist) {
     if (!st.chars[c.id]) return { ok: false, why: 'nicht im Team' };
     if (!K.profile(c).includes(dist)) return { ok: false, why: 'Distanz passt nicht' };

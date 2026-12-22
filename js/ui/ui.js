@@ -102,7 +102,7 @@
     building(id) {
       const s = st(), b = E.byId[id], lvl = s.buildings[id] || 0, m = LG.memberOf(b), mult = E.mult(s);
       let h = `<canvas class="pv" data-pv="${esc(id)}"></canvas>`;
-      const who = `<button class="who" data-act="open-m" data-id="${esc(m.id)}" style="--rc:${LG.rarityOf(m).color}"><canvas data-sp="${esc(m.id)}"></canvas><span><small>Bewohner:in · ${LG.rarityOf(m).name}</small><b>${esc(m.name)}</b><em>${s.chars[m.id] ? 'läuft im Team mit' : 'noch nicht im Kader'}</em></span></button><p class="lead">${esc(b.desc)}</p>`;
+      const who = `<p class="lead">${esc(b.desc)}</p>`;   // Philipp: nur im Athletenhaus wohnen Leute
       if (lvl) {
         const ms = E.nextMilestone(lvl), a1 = E.upCost(b, lvl), a10 = E.affordable(b, lvl, s.meters, 10), amax = E.affordable(b, lvl, s.meters);
         h += `<dl class="stats">${row('Stufe', lvl)}${row('Leistung', F.rate(E.bRate(b, lvl) * mult))}${row('Nächste Stufe', '+' + F.rate(b.base * mult * E.milestoneMult(lvl + 1) * (lvl + 1) - E.bRate(b, lvl) * mult))}${ms ? row('Bonus ab Stufe ' + ms, 'Leistung ×' + String(LG.config.milestoneFactor).replace('.', ',')) : ''}</dl>`;
@@ -117,7 +117,7 @@
     },
     member(id) {
       const s = st(), c = LG.memberById[id], R = LG.rarityOf(c), lvl = s.chars[id] || 0, r = LG.actors.runners.find(q => q.c === c);
-      const home = LG.buildings.find(b => b.resident === id), mm = s.memberMeters[id] || 0, mult = E.mult(s);
+      const home = null, mm = s.memberMeters[id] || 0, mult = E.mult(s);
       let h = card(c, s, true);
       if (lvl) {
         const ms = E.nextMilestone(lvl), a1 = E.cCost(c, lvl), a10 = E.affordable(c, lvl, s.meters, 10, E.cCost), amax = E.affordable(c, lvl, s.meters, 1e4, E.cCost);
@@ -176,7 +176,7 @@
           continue;
         }
         const lvl = s.buildings[b.id] || 0, m = LG.memberOf(b);
-        h += `<li data-act="focus" data-id="${esc(b.id)}" class="${lvl ? '' : 'locked'}"><canvas data-sp="${esc(m.id)}"></canvas><div><b>${esc(b.name)}</b><span>Bewohner:in: ${esc(m.name)}</span></div><em>${lvl ? 'Stufe ' + lvl + '<br>' + F.rate(E.bRate(b, lvl) * E.mult(s)) : 'ab Level ' + b.unlock.level + '<br>' + F.m(b.unlock.cost)}</em></li>`;
+        h += `<li data-act="focus" data-id="${esc(b.id)}" class="${lvl ? '' : 'locked'}"><div><b>${esc(b.name)}</b><span>${lvl ? 'gebaut' : 'noch nicht gebaut'}</span></div><em>${lvl ? 'Stufe ' + lvl + '<br>' + F.rate(E.bRate(b, lvl) * E.mult(s)) : 'ab Level ' + b.unlock.level + '<br>' + F.m(b.unlock.cost)}</em></li>`;
       }
       return { title: 'Kader & Gebäude', body: h + '</ul>' };
     },

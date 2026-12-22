@@ -32,7 +32,7 @@
       st.cnt.builds++;
       if (kind === 'unlock') {
         A.sync(st);
-        UI.toast(b.kind === 'wing' ? `${b.name} gebaut! Im Athletenhaus ist jetzt Platz für ${LG.comp.houseSlots(st)}.` : `${b.name} freigeschaltet! Hier wohnt ${LG.memberOf(b).name}.`, 'good');
+        UI.toast(b.kind === 'wing' ? `${b.name} gebaut! Im Athletenhaus ist jetzt Platz für ${LG.comp.houseSlots(st)}.` : `${b.name} freigeschaltet!`, 'good');
       }
       if (b && (b.kind === 'plot' || b.kind === 'wing') || kind === 'unlock') staticCv = M.buildStatic(st);
       if (b) { const [x, y, w] = b.rect; floats.push({ x: x + w / 2, y, t: 0, text: kind === 'unlock' ? 'Neu!' : 'Stufe ' + st.buildings[b.id] }); }

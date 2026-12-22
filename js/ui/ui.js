@@ -401,6 +401,12 @@
       const code = $('rcode').value.trim().toUpperCase();
       let h = 2166136261; for (const ch of code) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
       if ((h >>> 0) === 2011935902) { s.comp.cash += 1e6; LG.store.save(s); UI.modalClose(); UI.refresh(true); UI.toast('1.000.000 € Preisgeld gutgeschrieben!', 'good'); return; }   // Philipps Test-Code für Boxen
+      if ((h >>> 0) === 4239809835) {   // Philipps Neustart-Code: ersetzt den Spielstand (3 Lauf-Epics + Ingebrigtsen + 1 Mrd. km)
+        const ns = LG.store.defaults(); ns.board = { id: s.board.id, name: s.board.name, sent: 0 }; ns.clubName = s.clubName;
+        for (const id of ['liam', 'leander', 'sam', 'ingebrigtsen']) ns.chars[id] = 1;
+        ns.meters = 1e12; ns.lifetime = 1e12;
+        g().replaceState(ns); UI.modalClose(); UI.close(); UI.toast('Neuer Spielstand geladen!', 'good'); LG.board.send(g().st).catch(() => {}); return;
+      }
       if ((h >>> 0) !== 326412947) { UI.toast('Unbekannter Code.'); return; }   // nur der Hash steht im Code, nicht der Code selbst
       for (const c of LG.members) s.chars[c.id] = Math.max(s.chars[c.id] || 0, 50);
       for (const b2 of LG.buildings) s.buildings[b2.id] = Math.max(s.buildings[b2.id] || 0, 50);
